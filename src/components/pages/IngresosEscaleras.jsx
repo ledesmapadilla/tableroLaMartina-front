@@ -144,6 +144,8 @@ export default function IngresosEscaleras({ icono }) {
   // El historial que se abre tocando un total (28/10/2026): "reparadas",
   // "retiradas", "bajas" o null.
   const [historial, setHistorial] = useState(null);
+  // El resumen que se abre tocando En taller (30/11/2026).
+  const [verResumen, setVerResumen] = useState(false);
   const cosechaAnterior = cosecha - 1;
 
   useEffect(() => {
@@ -440,6 +442,27 @@ export default function IngresosEscaleras({ icono }) {
     // siguen rotas.
     ["Rotas", rotas - reparadas, ROJO],
     ["Reparadas", reparadas, VERDE],
+  ];
+
+  // El resumen de En taller (30/11/2026): de dónde sale el número, línea por
+  // línea, con cuántas cargas y la fecha de la última.
+  const ultimaFecha = (lista) =>
+    lista.reduce((u, i) => (aInput(i.fechaIngreso) > u ? aInput(i.fechaIngreso) : u), "");
+  const lineaResumen = (rotulo, signo, lista, color) => ({
+    rotulo,
+    signo,
+    color,
+    cantidad: suma(lista, "cantidadEscaleras"),
+    movimientos: lista.length,
+    ultima: ultimaFecha(lista),
+  });
+  const resumenTaller = [
+    lineaResumen("Ingresos", "+", sinCarro, AZUL),
+    lineaResumen("Nuevas", "+", nuevas, VERDE),
+    // Lo que entró con un carro (la página vieja): solo si hay.
+    ...(deCarros.length ? [lineaResumen("Con carro", "+", deCarros, AZUL)] : []),
+    lineaResumen("Retiradas", "−", retiros, NARANJA),
+    lineaResumen("Dadas de baja", "−", ingresos.filter((i) => i.baja), ROJO),
   ];
 
   // Los historiales de los totales, de la más nueva a la más vieja: las
@@ -878,17 +901,20 @@ export default function IngresosEscaleras({ icono }) {
               {recuadro(totales.slice(0, iTaller))}
               {/* Lo que hay hoy en el taller es el número que más se mira: va
                   en un recuadro oscuro y más grande, al medio. */}
-              <div
-                className="d-flex flex-column align-items-center justify-content-center lh-sm px-4 py-1 rounded-3 shadow-sm flex-shrink-0"
-                style={{ backgroundColor: COLOR, color: "#fff" }}
+              <button
+                type="button"
+                onClick={() => setVerResumen(true)}
+                className="d-flex flex-column align-items-center justify-content-center lh-sm px-4 py-1 rounded-3 shadow-sm flex-shrink-0 border-0"
+                style={{ backgroundColor: COLOR, color: "#fff", cursor: "pointer" }}
+                title="Ver el resumen del taller"
               >
                 <span className="fw-bold" style={{ fontSize: "1.75rem" }}>
                   {cargando ? "—" : valorTaller}
                 </span>
                 <span className="fw-semibold" style={{ fontSize: "0.74rem", color: "rgba(255,255,255,0.8)" }}>
-                  En taller
+                  En taller <i className="bi bi-info-circle"></i>
                 </span>
-              </div>
+              </button>
               {recuadro(totales.slice(iTaller + 1))}
             </div>
           );
@@ -1666,6 +1692,82 @@ export default function IngresosEscaleras({ icono }) {
             </Modal.Body>
           </>
         )}
+      </Modal>
+
+      {/* El resumen de En taller (30/11/2026): cómo se llega al número y en
+          qué estado están las escaleras. Solo consulta. */}
+      <Modal
+        show={verResumen}
+        onHide={() => setVerResumen(false)}
+        centered
+        scrollable
+        contentClassName="border-0 shadow-lg rounded-4"
+      >
+        <Modal.Header
+          closeButton
+          closeVariant="white"
+          style={{
+            backgroundColor: COLOR,
+            color: "#fff",
+            borderTopLeftRadius: "1rem",
+            borderTopRightRadius: "1rem",
+          }}
+        >
+          <Modal.Title className="fs-6 fw-normal d-flex align-items-center gap-2 text-white">
+            <i className="bi bi-clipboard-data"></i>
+            <span>Resumen del taller · Cosecha {cosecha}</span>
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="p-3">
+          <div className="rounded-3 bg-white" style={{ border: "1px solid #cbd5e1", overflow: "auto" }}>
+            <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
+              <thead>
+                <tr>
+                  <th style={th}>Movimiento</th>
+                  <th style={thCentro}>Escaleras</th>
+                  <th style={thCentro}>Cargas</th>
+                  <th style={thCentro}>Última</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumenTaller.map((l) => (
+                  <tr key={l.rotulo}>
+                    <td style={{ ...td, fontWeight: 600 }}>{l.rotulo}</td>
+                    <td style={{ ...tdCentro, fontWeight: 700, color: l.color, whiteSpace: "nowrap" }}>
+                      {l.signo} {l.cantidad}
+                    </td>
+                    <td style={tdCentro}>{l.movimientos}</td>
+                    <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>
+                      {l.ultima ? fechaCorta(l.ultima) : <Raya />}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="fila-total">
+                  <td style={{ ...td, fontWeight: 700, color: COLOR }}>EN TALLER</td>
+                  <td style={{ ...tdCentro, fontWeight: 700, color: COLOR }}>{enTaller}</td>
+                  <td colSpan={2} style={td}></td>
+                </tr>
+              </tbody>
+            </Table>
+          </div>
+          {/* El estado, como en los totales de la derecha. */}
+          <div className="d-flex justify-content-around mt-3">
+            {[
+              ["Sanas", total - rotas + reparadas, AZUL],
+              ["Rotas", rotas - reparadas, ROJO],
+              ["Reparadas", reparadas, VERDE],
+            ].map(([rotulo, valor, color]) => (
+              <div key={rotulo} className="d-flex flex-column align-items-center lh-sm">
+                <span className="fw-bold" style={{ fontSize: "1.2rem", color }}>
+                  {valor}
+                </span>
+                <span className="text-muted" style={{ fontSize: "0.7rem" }}>
+                  {rotulo}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Modal.Body>
       </Modal>
 
       <ControlAnioPasado
