@@ -87,8 +87,13 @@ export const precioVigente = (variables, idTarea, cliente, fecha) => {
  * Pulverizado Jacto y Pulverizado FMC van distinto: si el día llega al
  * objetivo, todo lo del día va al neto de alto rendimiento; si no, todo al
  * normal.
+ *
+ * Pulverizado Nodriza va igual que Jacto y FMC desde el certificado de
+ * noviembre 2026 de Berdina (partes desde el 26/10/2026, pedido el 30/11/2026);
+ * los días anteriores siguen con la regla general.
  */
 const TODO_EL_DIA = new Set(["pulverizado jacto", "pulverizado fmc"]);
+const TODO_EL_DIA_DESDE = { "pulverizado nodriza": "2026-10-26" };
 const ESTABLECIMIENTO_ALTO = "caspinchango";
 
 const sinTildes = (t) =>
@@ -107,9 +112,17 @@ export const pagaAlto = (establecimiento, precio) =>
   precio.netoAlto !== null;
 
 // Cuánto del día va a cada precio. Con objetivo 9: hasta 8 al normal y el
-// resto al alto; en Jacto y FMC, con 9 o más todo al alto.
-export const repartirDia = (cantidad, tope, nombreTarea) => {
-  if (TODO_EL_DIA.has(sinTildes(nombreTarea))) {
+// resto al alto; en Jacto y FMC (y Nodriza desde el 26/10/2026), con 9 o más
+// todo al alto.
+const esTodoElDia = (nombreTarea, fecha) => {
+  const nombre = sinTildes(nombreTarea);
+  if (TODO_EL_DIA.has(nombre)) return true;
+  const desde = TODO_EL_DIA_DESDE[nombre];
+  return Boolean(desde) && soloFecha(fecha) >= desde;
+};
+
+export const repartirDia = (cantidad, tope, nombreTarea, fecha) => {
+  if (esTodoElDia(nombreTarea, fecha)) {
     return cantidad >= tope ? { normal: 0, alto: cantidad } : { normal: cantidad, alto: 0 };
   }
   const normal = Math.min(cantidad, Math.max(tope - 1, 0));
@@ -157,7 +170,7 @@ export const partesEnAltoRendimiento = (partes, variables, establecimiento) => {
   for (const dia of juntarPorDia(partes)) {
     const precio = precioVigente(variables, dia.idTarea, dia.cliente, dia.fecha);
     if (!pagaAlto(establecimiento, precio)) continue;
-    if (repartirDia(dia.cantidad, precio.cantAlto, dia.tarea).alto > 0) dia.ids.forEach((id) => ids.add(id));
+    if (repartirDia(dia.cantidad, precio.cantAlto, dia.tarea, dia.fecha).alto > 0) dia.ids.forEach((id) => ids.add(id));
   }
   return ids;
 };
@@ -176,7 +189,7 @@ export const diasDeAltoRendimiento = (partes, variables, establecimiento, idPers
     const precio = precioVigente(variables, dia.idTarea, dia.cliente, dia.fecha);
     const conAlto = pagaAlto(establecimiento, precio);
     const { normal, alto } = conAlto
-      ? repartirDia(dia.cantidad, precio.cantAlto, dia.tarea)
+      ? repartirDia(dia.cantidad, precio.cantAlto, dia.tarea, dia.fecha)
       : { normal: dia.cantidad, alto: 0 };
     dias.push({
       fecha: soloFecha(dia.fecha),

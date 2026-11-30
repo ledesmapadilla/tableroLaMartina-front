@@ -131,7 +131,7 @@ export function calcularCertificado(partesFiltrados, variables, ajustes, estable
           importe: null,
         });
       } else if (pagaAlto(establecimiento, precio)) {
-        const { normal, alto } = repartirDia(cantidad, precio.cantAlto, fila.tarea);
+        const { normal, alto } = repartirDia(cantidad, precio.cantAlto, fila.tarea, p.fecha);
         sumar(fila, normal, precio.neto, precio.bruto);
         if (alto > 0) sumar(filaDe(p, clave, true), alto, precio.netoAlto, precio.brutoAlto);
         anotarDia(fila, {
