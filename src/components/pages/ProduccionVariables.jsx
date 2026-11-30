@@ -6,7 +6,7 @@ import { nuevoWorkbook } from "../../helpers/excel";
 import SelectBuscador from "../shared/SelectBuscador";
 import { usePermisos } from "../../context/permisos";
 import { nombreEstablecimiento } from "../../utils/establecimientos";
-import { masNuevaPrimero } from "../../utils/altoRendimiento";
+import { masNuevaPrimero, esTodoElDia } from "../../utils/altoRendimiento";
 import {
   CLIENTE_POR_DEFECTO,
   clienteDe,
@@ -544,6 +544,38 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
 
   const raya = <span style={{ color: "#cbd5e1" }}>—</span>;
 
+  // Al tocar el objetivo de alto rendimiento: cómo se paga esa tarea, con sus
+  // números (30/11/2026). La regla sale de utils/altoRendimiento.js, la misma
+  // que usa el pago, tomada a hoy.
+  const explicarAlto = (f, v) => {
+    const n = v.cantAlto;
+    const esc = (t) =>
+      String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const normal = `<b>${formatPesos(v.neto)}</b>`;
+    const alto = `<b style="color:${COLOR_ALTO}">${formatPesos(v.netoAlto)}</b>`;
+    const todo = esTodoElDia(f.tarea, new Date().toISOString());
+    const casos = todo
+      ? `<li>Con <b>menos de ${formatCantidad(n)}</b> en el día: todas al neto normal (${normal}).</li>
+         <li>Con <b>${formatCantidad(n)} o más</b>: <b>todas</b> al neto de alto rendimiento (${alto}).</li>
+         <li>Ejemplo: ${formatCantidad(n + 2)} en el día → las ${formatCantidad(n + 2)} a ${alto}.</li>`
+      : `<li>Con <b>menos de ${formatCantidad(n)}</b> en el día: todas al neto normal (${normal}).</li>
+         <li>Con <b>${formatCantidad(n)} o más</b>: las primeras ${formatCantidad(Math.max(n - 1, 0))} al neto normal (${normal}) y de la ${formatCantidad(n)}ª en adelante al neto de alto rendimiento (${alto}).</li>
+         <li>Ejemplo: ${formatCantidad(n + 2)} en el día → ${formatCantidad(Math.max(n - 1, 0))} a ${normal} y 3 a ${alto}.</li>`;
+    Swal.fire({
+      icon: "info",
+      title: esc(f.tarea),
+      html: `<div style="text-align:left">
+        <p style="margin-bottom:6px">Objetivo: <b>${formatCantidad(n)}</b>${f.unidad ? ` ${esc(f.unidad)}` : ""} por día. ${
+          todo ? "Se paga <b>todo o nada</b>:" : "Se paga <b>por escalón</b>:"
+        }</p>
+        <ul style="padding-left:18px;margin-bottom:6px">${casos}</ul>
+        <p style="margin:0;font-size:0.8rem">Se cuenta por persona, por día y por cliente.</p>
+      </div>`,
+      width: "380px",
+      confirmButtonColor: "#1e293b",
+    });
+  };
+
   return (
     <div
       style={{
@@ -807,7 +839,18 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                       {conAlto && (
                         <>
                           <td className="fw-bold col-bordes-fuertes" style={{ color: COLOR_ALTO }}>
-                            {v?.cantAlto != null ? formatCantidad(v.cantAlto) : raya}
+                            {v?.cantAlto != null ? (
+                              <span
+                                role="button"
+                                onClick={() => explicarAlto(f, v)}
+                                style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                                title="Ver cómo se paga el alto rendimiento"
+                              >
+                                {formatCantidad(v.cantAlto)}
+                              </span>
+                            ) : (
+                              raya
+                            )}
                           </td>
                           <td className="fw-bold" style={{ color: COLOR_ALTO }}>
                             {v?.netoAlto != null ? formatPesos(v.netoAlto) : raya}

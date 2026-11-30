@@ -114,7 +114,7 @@ export const pagaAlto = (establecimiento, precio) =>
 // Cuánto del día va a cada precio. Con objetivo 9: hasta 8 al normal y el
 // resto al alto; en Jacto y FMC (y Nodriza desde el 26/10/2026), con 9 o más
 // todo al alto.
-const esTodoElDia = (nombreTarea, fecha) => {
+export const esTodoElDia = (nombreTarea, fecha) => {
   const nombre = sinTildes(nombreTarea);
   if (TODO_EL_DIA.has(nombre)) return true;
   const desde = TODO_EL_DIA_DESDE[nombre];
