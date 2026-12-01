@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Button, Modal, Form, Table, Container } from "react-bootstrap";
 import Swal from "sweetalert2";
@@ -7,6 +7,7 @@ import { nuevoWorkbook } from "../../helpers/excel";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
 import SesionUsuario from "../shared/SesionUsuario";
+import { DEFAULT_INTERVALO_KM, getEstadoColectivo } from "../../utils/estadoColectivo";
 
 const AÑOS = Array.from({ length: 6 }, (_, i) => 2026 + i);
 
@@ -26,61 +27,12 @@ const formatFecha = (iso) => {
 const formatKm = (valor) =>
   typeof valor === "number" && !isNaN(valor) ? `${valor.toLocaleString("es-AR")} km` : "—";
 
-// Intervalo estandar de mantenimiento para colectivos (en kilometros)
-const DEFAULT_INTERVALO_KM = 10000;
-
-// El aviso de "Proximo" arranca al ultimo 20% del intervalo, igual que en
-// tractores (50 hs sobre 250), pero proporcional para que sirva con cualquiera.
-const MARGEN_AVISO = 0.2;
-
 // De donde se tomo la lectura vigente de kilometraje.
 const ORIGEN_LECTURA = {
   manual: "carga manual",
   service: "service",
 };
 
-function getEstadoColectivo(kmActuales, kmUltimoService, intervalo = DEFAULT_INTERVALO_KM) {
-  if (typeof kmUltimoService !== "number" || isNaN(kmUltimoService)) {
-    return {
-      label: "Sin service",
-      bg: "#f1f5f9",
-      color: "#64748b",
-    };
-  }
-
-  if (typeof kmActuales !== "number" || isNaN(kmActuales)) {
-    return {
-      label: "Al día",
-      bg: "#dcfce7",
-      color: "#166534",
-    };
-  }
-
-  const kmProxService = kmUltimoService + intervalo;
-  const diferencia = kmProxService - kmActuales;
-
-  if (diferencia <= 0) {
-    return {
-      label: "Atrasado",
-      bg: "#fee2e2",
-      color: "#991b1b",
-    };
-  }
-
-  if (diferencia <= intervalo * MARGEN_AVISO) {
-    return {
-      label: "Próximo",
-      bg: "#fef3c7",
-      color: "#92400e",
-    };
-  }
-
-  return {
-    label: "Al día",
-    bg: "#dcfce7",
-    color: "#166534",
-  };
-}
 
 function ColectivosPreventivo() {
   // Ver sin editar (tabla de Roles): los botones que cargan service,
@@ -98,7 +50,9 @@ function ColectivosPreventivo() {
   const dropAñoRef = useRef(null);
 
   const [filtroBusqueda, setFiltroBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("TODOS");
+  // El filtro de estado puede venir puesto desde el Dashboard (30/11/2026).
+  const filtroInicial = useLocation().state?.filtroEstado;
+  const [filtroEstado, setFiltroEstado] = useState(filtroInicial || "TODOS");
 
   // Modal Cargar Service
   const [showModal, setShowModal] = useState(false);

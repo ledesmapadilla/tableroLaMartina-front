@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Container, Table, Button, Form, Card, Modal } from "react-bootstrap";
 import { nuevoWorkbook } from "../../helpers/excel";
 import SelectBuscador from "../shared/SelectBuscador";
@@ -29,13 +29,10 @@ const FORM_VACIO = {
   horaEgreso2: "",
   tarea: "",
   provisorio: false,
-  // Colchón de horas (08/11/2026), el mismo círculo de la planilla de partes:
-  // cuenta las horas del total del día.
-  colchonHs: false,
 };
 
-// El total de un jornalizado con Colch. Hs.: fondo amarillo y letra roja solo
-// detrás del número, como en la planilla de partes.
+// Las horas de colchón: fondo amarillo y letra roja solo detrás del número,
+// como en la planilla de partes.
 const ESTILO_COLCHON = { color: "#dc2626", fontWeight: 700, backgroundColor: "#fef08a" };
 
 // El rojo del botón que trae acá.
@@ -87,6 +84,19 @@ const calcularHoras = (ingreso, egreso) =>
   Math.round((minutosDelTramo(ingreso, egreso) / 60) * 100) / 100;
 
 const AVISO_SOLAPE = "El segundo tramo se pisa con el primero: la Entrada 2 tiene que ser posterior a la Salida 1";
+// En Berdina el segundo tramo es el colchón de horas (30/11/2026).
+const AVISO_SOLAPE_COLCHON = "El colchón se pisa con el horario: la entrada del colchón tiene que ser posterior a la Salida";
+
+/**
+ * Colchón de horas en Berdina (30/11/2026): el segundo tramo (horaIngreso2 /
+ * horaEgreso2) se carga abajo, bajo "Colchón de horas", no suma al total del
+ * día (ni a los jornales) y va al contador Colch. Hs. de la carga de datos.
+ * El back guarda esas horas en horasColchon. En San Pablo siguen siendo dos
+ * tramos de la jornada.
+ */
+const conColchonEn = (establecimiento) => establecimiento !== "san-pablo";
+// El rótulo "Colchón de horas", a la izquierda de sus boxes (en dos renglones).
+const ANCHO_ROTULO_COLCHON = "58px";
 
 const tramosSeSolapan = ({ horaIngreso, horaEgreso, horaIngreso2, horaEgreso2 }) => {
   const inicio1 = aMinutos(horaIngreso);
@@ -584,7 +594,10 @@ function ResumenJornalizados({ establecimiento }) {
                 <tr>
                   {/* Las de números al mínimo y la tarea con todo el resto:
                       es lo que hay que poder leer. */}
-                  {["Fecha", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs"].map((c) => (
+                  {(conColchonEn(establecimiento)
+                    ? ["Fecha", "Entrada", "Salida", "Total hs", "Ent. colchón", "Sal. colchón", "Total colchón"]
+                    : ["Fecha", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs"]
+                  ).map((c) => (
                     <th key={c} style={{ ...th, width: "1%", padding: "3px 6px" }}>
                       {c}
                     </th>
@@ -603,9 +616,28 @@ function ResumenJornalizados({ establecimiento }) {
                     </td>
                     <td style={td}>{j.horaIngreso || <Raya />}</td>
                     <td style={td}>{j.horaEgreso || <Raya />}</td>
-                    <td style={td}>{j.horaIngreso2 || <Raya />}</td>
-                    <td style={td}>{j.horaEgreso2 || <Raya />}</td>
-                    <td style={{ ...td, fontWeight: 600 }}>{numero(j.totalHoras)}</td>
+                    {conColchonEn(establecimiento) ? (
+                      <>
+                        <td style={{ ...td, fontWeight: 600 }}>{numero(j.totalHoras)}</td>
+                        <td style={td}>{j.horaIngreso2 || <Raya />}</td>
+                        <td style={td}>{j.horaEgreso2 || <Raya />}</td>
+                        <td style={td}>
+                          {j.horasColchon ? (
+                            <span className="px-2 rounded-2" style={ESTILO_COLCHON}>
+                              {numero(j.horasColchon)}
+                            </span>
+                          ) : (
+                            <Raya />
+                          )}
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td style={td}>{j.horaIngreso2 || <Raya />}</td>
+                        <td style={td}>{j.horaEgreso2 || <Raya />}</td>
+                        <td style={{ ...td, fontWeight: 600 }}>{numero(j.totalHoras)}</td>
+                      </>
+                    )}
                     <td style={{ ...tdIzq, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "0.78rem", padding: "3px 8px" }}>
                       {j.tarea || <Raya />}
                     </td>
@@ -628,8 +660,13 @@ function ResumenJornalizados({ establecimiento }) {
 function PlanillaJornalizados({ establecimiento }) {
   const { puede } = usePermisos();
   const navigate = useNavigate();
+  // El jornalizado a editar, cuando se viene del modal Colch. Hs. de la carga
+  // de datos (30/11/2026).
+  const aEditar = useLocation().state?.editar;
+  const yaAbierto = useRef(false);
   const editable = puede("produccion.certificacion", "editar");
   const campo = nombreEstablecimiento(establecimiento);
+  const conColchon = conColchonEn(establecimiento);
 
   const [filas, setFilas] = useState([]);
   const [personal, setPersonal] = useState([]);
@@ -663,12 +700,21 @@ function PlanillaJornalizados({ establecimiento }) {
         // "Uso interno" no es una persona: no trabaja jornales.
         setPersonal(personas.filter((p) => !p.usoInterno));
         setCargando(false);
+        // Viniendo del modal Colch. Hs., el jornalizado se abre en edición
+        // apenas está la lista. Una sola vez: después se trabaja normal.
+        if (aEditar && !yaAbierto.current && editable) {
+          yaAbierto.current = true;
+          const fila = lista.find((f) => f._id === aEditar);
+          if (fila) editar(fila);
+        }
       }
     );
     return () => {
       vigente = false;
     };
-  }, [establecimiento]);
+    // aEditar y editable: si los permisos llegan después de la lista, se vuelve
+    // a pedir y ahí se abre el jornalizado a editar.
+  }, [establecimiento, aEditar, editable]);
 
   const opcionesPersonal = useMemo(
     () =>
@@ -703,11 +749,16 @@ function PlanillaJornalizados({ establecimiento }) {
     );
   const hayFiltro = Boolean(desde || hasta || soloProvisorios || filtroPersona !== "Todos");
   const totalHoras = Math.round(filtradas.reduce((s, f) => s + (f.totalHoras || 0), 0) * 100) / 100;
+  const totalColchon = Math.round(filtradas.reduce((s, f) => s + (f.horasColchon || 0), 0) * 100) / 100;
 
 
   const cambiar = (campoForm, valor) => setForm((f) => ({ ...f, [campoForm]: valor }));
   const seSolapan = !form.provisorio && tramosSeSolapan(form);
-  const totalForm = calcularHoras(form.horaIngreso, form.horaEgreso) + calcularHoras(form.horaIngreso2, form.horaEgreso2);
+  // En Berdina el segundo tramo es el colchón: va aparte y no suma al total.
+  const colchonForm = conColchon ? calcularHoras(form.horaIngreso2, form.horaEgreso2) : 0;
+  const totalForm =
+    calcularHoras(form.horaIngreso, form.horaEgreso) + (conColchon ? 0 : calcularHoras(form.horaIngreso2, form.horaEgreso2));
+  const avisoSolape = conColchon ? AVISO_SOLAPE_COLCHON : AVISO_SOLAPE;
 
   /**
    * El otro día que esa persona dejó en provisorio, entre lo que está en
@@ -761,9 +812,9 @@ function PlanillaJornalizados({ establecimiento }) {
     if (!form.provisorio) {
       falta.push(!tieneTramoCompleto(form) && "un horario completo (entrada y salida)");
       falta.push(!form.tarea.trim() && "la tarea realizada");
-    } else if (form.colchonHs) {
-      // Con Colch. Hs. la tarea realizada va siempre (08/11/2026).
-      falta.push(!form.tarea.trim() && "la tarea realizada (con Colch. Hs. es obligatoria)");
+    } else if (conColchon && form.horaIngreso2) {
+      // Con colchón de horas la tarea realizada va siempre (08/11/2026).
+      falta.push(!form.tarea.trim() && "la tarea realizada (con colchón de horas es obligatoria)");
     }
     const faltan = falta.filter(Boolean);
     if (faltan.length) {
@@ -771,7 +822,7 @@ function PlanillaJornalizados({ establecimiento }) {
       return;
     }
     if (seSolapan) {
-      avisar({ icon: "warning", title: "Los tramos se pisan", text: AVISO_SOLAPE, confirmButtonColor: "#1e293b" });
+      avisar({ icon: "warning", title: "Los tramos se pisan", text: avisoSolape, confirmButtonColor: "#1e293b" });
       return;
     }
 
@@ -838,7 +889,6 @@ function PlanillaJornalizados({ establecimiento }) {
       tarea: f.tarea || "",
       // Sigue en provisorio hasta que se apague el botón.
       provisorio: Boolean(f.provisorio),
-      colchonHs: Boolean(f.colchonHs),
     });
     refPersona.current?.focus();
   };
@@ -874,7 +924,10 @@ function PlanillaJornalizados({ establecimiento }) {
   const exportarExcel = async () => {
     const wb = await nuevoWorkbook();
     const ws = wb.addWorksheet("Jornalizados");
-    const columnas = ["Fecha", "Personal", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs", "Tarea realizada"];
+    const columnas = conColchon
+      ? ["Fecha", "Personal", "Entrada", "Salida", "Total hs", "Ent. colchón", "Sal. colchón", "Total colchón", "Tarea realizada"]
+      : ["Fecha", "Personal", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs", "Tarea realizada"];
+    const colTarea = columnas.length;
 
     ws.mergeCells(1, 1, 1, columnas.length);
     const celdaTitulo = ws.getCell("A1");
@@ -914,22 +967,26 @@ function PlanillaJornalizados({ establecimiento }) {
         f.persona?.apellidoNombre || "-",
         f.horaIngreso || "-",
         f.horaEgreso || "-",
-        f.horaIngreso2 || "-",
-        f.horaEgreso2 || "-",
-        f.totalHoras || 0,
+        ...(conColchon
+          ? [f.totalHoras || 0, f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.horasColchon || 0]
+          : [f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.totalHoras || 0]),
         f.tarea || "-",
       ]);
       fila.eachCell({ includeEmpty: true }, (cell, col) => {
         cell.border = { top: borde, left: borde, bottom: borde, right: borde };
         cell.alignment =
-          col === 2 || col === 8
+          col === 2 || col === colTarea
             ? { horizontal: "left", vertical: "top", wrapText: true }
             : { horizontal: "center", vertical: "top" };
         if (f.provisorio) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
       });
     });
 
-    const filaTotal = ws.addRow(["TOTAL", "", "", "", "", "", totalHoras, ""]);
+    const filaTotal = ws.addRow(
+      conColchon
+        ? ["TOTAL", "", "", "", totalHoras, "", "", totalColchon, ""]
+        : ["TOTAL", "", "", "", "", "", totalHoras, ""]
+    );
     filaTotal.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.font = { bold: true, color: { argb: "FF1B4332" } };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8F5EE" } };
@@ -945,6 +1002,7 @@ function PlanillaJornalizados({ establecimiento }) {
       { width: 10 },
       { width: 10 },
       { width: 10 },
+      ...(conColchon ? [{ width: 12 }] : []),
       { width: 70 },
     ];
 
@@ -970,13 +1028,14 @@ function PlanillaJornalizados({ establecimiento }) {
   );
   const hora = (campoForm, texto, pisada = false) => (
     <div style={{ width: "78px" }}>
-      {rotulo(texto, pisada && campoForm === "horaIngreso2")}
+      {/* Sin texto no lleva rótulo: la fila del colchón usa los de arriba. */}
+      {texto && rotulo(texto, pisada && campoForm === "horaIngreso2")}
       <Form.Control
         type="time"
         value={form[campoForm]}
         onChange={(e) => cambiar(campoForm, e.target.value)}
         style={pisada ? estiloCeldaPisada : estiloCelda}
-        title={pisada ? AVISO_SOLAPE : "Al menos un tramo con entrada y salida"}
+        title={pisada ? avisoSolape : "Al menos un tramo con entrada y salida"}
       />
     </div>
   );
@@ -1040,12 +1099,16 @@ function PlanillaJornalizados({ establecimiento }) {
                 />
               </div>
 
-              {hora("horaIngreso", "Entrada 1")}
-              {hora("horaEgreso", "Salida 1")}
-              {hora("horaIngreso2", "Entrada 2", seSolapan)}
-              {hora("horaEgreso2", "Salida 2", seSolapan)}
-
-              <div style={{ width: "56px" }}>
+              {conColchon ? (
+                // Berdina (30/11/2026): arriba el horario y su total; abajo,
+                // pegado, el colchón de horas con su rótulo a la izquierda.
+                // Los boxes del colchón no llevan rótulo: quedan justo debajo
+                // de Entrada, Salida y Total, y así todo ocupa menos alto.
+                <div className="d-flex flex-column" style={{ gap: "3px" }}>
+                  <div className="d-flex align-items-end gap-2">
+                    {hora("horaIngreso", "Entrada")}
+                    {hora("horaEgreso", "Salida")}
+                    <div style={{ width: "56px" }}>
                 {rotulo("Total")}
                 <div
                   className="d-flex align-items-center justify-content-center rounded-2 fw-bold"
@@ -1054,43 +1117,59 @@ function PlanillaJornalizados({ establecimiento }) {
                 >
                   {totalForm ? nfHoras.format(totalForm) : "—"}
                 </div>
-                {/* Colch. Hs. (08/11/2026): cuenta las horas del total. Se
-                    prende y se apaga tocándolo. Solo en Berdina. */}
-                {establecimiento !== "san-pablo" && (
-                <div className="mt-1">
-                  {rotulo(
-                    <span className="d-block text-center fw-semibold" style={{ color: form.colchonHs ? "#dc2626" : "#64748b" }}>
-                      Colch. Hs.
-                    </span>
-                  )}
-                  <div className="d-flex align-items-center justify-content-center" style={{ height: "24px" }}>
-                    <button
-                      type="button"
-                      onClick={() => cambiar("colchonHs", !form.colchonHs)}
-                      // Enter en el círculo no tiene que guardar.
-                      onKeyDown={(e) => e.stopPropagation()}
-                      aria-pressed={form.colchonHs}
-                      title={
-                        form.colchonHs
-                          ? "Colchón de horas: cuenta las horas del total. La tarea realizada es obligatoria. Tocar para apagarlo."
-                          : "Marcar como colchón de horas: cuenta las horas del total"
-                      }
-                      className="p-0 d-flex align-items-center justify-content-center"
-                      style={{
-                        width: "20px",
-                        height: "20px",
-                        borderRadius: "50%",
-                        border: `2px solid ${form.colchonHs ? "#dc2626" : "#94a3b8"}`,
-                        backgroundColor: form.colchonHs ? "#fef08a" : "#fff",
-                        cursor: "pointer",
-                      }}
+              </div>
+                  </div>
+                  {/* El rótulo cuelga a la izquierda, debajo de Personal: así
+                      Entrada y Salida siguen pegadas a Personal y los boxes
+                      del colchón quedan justo debajo. */}
+                  <div
+                    className="d-flex align-items-center gap-2"
+                    style={{ marginLeft: `calc(-${ANCHO_ROTULO_COLCHON} - 0.5rem)` }}
+                  >
+                    <span
+                      className="fw-semibold text-end"
+                      style={{ width: ANCHO_ROTULO_COLCHON, fontSize: "0.7rem", lineHeight: 1.1, color: "#dc2626" }}
                     >
-                      {form.colchonHs && <i className="bi bi-check-lg" style={{ fontSize: "0.75rem", color: "#dc2626", lineHeight: 1 }}></i>}
-                    </button>
+                      Colchón de horas
+                    </span>
+                    {hora("horaIngreso2", null, seSolapan)}
+                    {hora("horaEgreso2", null, seSolapan)}
+                    <div
+                      className="d-flex align-items-center justify-content-center rounded-2 fw-bold"
+                      style={{
+                        ...estiloCelda,
+                        width: "56px",
+                        backgroundColor: "#fef08a",
+                        color: "#dc2626",
+                        border: "1px solid #facc15",
+                      }}
+                      title="Total colchón: suma al contador Colch. Hs. de la carga de datos"
+                    >
+                      {colchonForm ? nfHoras.format(colchonForm) : "—"}
+                    </div>
+                    <span className="fw-semibold text-nowrap" style={{ fontSize: "0.7rem", color: "#dc2626" }}>
+                      Total colchón
+                    </span>
                   </div>
                 </div>
-                )}
+              ) : (
+                <>
+                  {hora("horaIngreso", "Entrada 1")}
+                  {hora("horaEgreso", "Salida 1")}
+                  {hora("horaIngreso2", "Entrada 2", seSolapan)}
+                  {hora("horaEgreso2", "Salida 2", seSolapan)}
+                  <div style={{ width: "56px" }}>
+                {rotulo("Total")}
+                <div
+                  className="d-flex align-items-center justify-content-center rounded-2 fw-bold"
+                  style={{ ...estiloCelda, backgroundColor: "#e8f5ee", color: "#1b4332", border: "1px solid #a7d8bf" }}
+                  title="Se calcula solo"
+                >
+                  {totalForm ? nfHoras.format(totalForm) : "—"}
+                </div>
               </div>
+                </>
+              )}
 
               <div style={{ alignSelf: "stretch", borderLeft: "7px solid #cbd5e1", margin: "0 2px" }} />
 
@@ -1225,11 +1304,24 @@ function PlanillaJornalizados({ establecimiento }) {
               <tr>
                 <th style={th}>Fecha</th>
                 <th style={th}>Personal</th>
-                <th style={th}>Entrada 1</th>
-                <th style={th}>Salida 1</th>
-                <th style={th}>Entrada 2</th>
-                <th style={th}>Salida 2</th>
-                <th style={th}>Total hs</th>
+                {conColchon ? (
+                  <>
+                    <th style={th}>Entrada</th>
+                    <th style={th}>Salida</th>
+                    <th style={th}>Total hs</th>
+                    <th style={th}>Ent. colchón</th>
+                    <th style={th}>Sal. colchón</th>
+                    <th style={th}>Total colchón</th>
+                  </>
+                ) : (
+                  <>
+                    <th style={th}>Entrada 1</th>
+                    <th style={th}>Salida 1</th>
+                    <th style={th}>Entrada 2</th>
+                    <th style={th}>Salida 2</th>
+                    <th style={th}>Total hs</th>
+                  </>
+                )}
                 <th style={th}>Tarea</th>
                 {editable && <th style={th}></th>}
               </tr>
@@ -1237,7 +1329,7 @@ function PlanillaJornalizados({ establecimiento }) {
             <tbody>
               {filtradas.length === 0 ? (
                 <tr>
-                  <td colSpan={editable ? 9 : 8} className="text-center text-muted py-4" style={td}>
+                  <td colSpan={(editable ? 9 : 8) + (conColchon ? 1 : 0)} className="text-center text-muted py-4" style={td}>
                     {cargando
                       ? "Cargando…"
                       : hayFiltro
@@ -1268,19 +1360,30 @@ function PlanillaJornalizados({ establecimiento }) {
                       <td style={{ ...td, textAlign: "left", whiteSpace: "nowrap" }}>{f.persona?.apellidoNombre || <Raya />}</td>
                       <td style={{ ...td, color: "#64748b" }}>{f.horaIngreso || <Raya />}</td>
                       <td style={{ ...td, color: "#64748b" }}>{f.horaEgreso || <Raya />}</td>
-                      <td style={{ ...td, color: "#64748b" }}>{f.horaIngreso2 || <Raya />}</td>
-                      <td style={{ ...td, color: "#64748b" }}>{f.horaEgreso2 || <Raya />}</td>
-                      <td style={{ ...td, fontWeight: 700, color: "#1b4332" }} title={f.colchonHs ? "Colch. Hs.: colchón de horas" : undefined}>
-                        {f.colchonHs ? (
-                          <span className="px-2 rounded-2" style={ESTILO_COLCHON}>
-                            {f.totalHoras ? nfHoras.format(f.totalHoras) : "—"}
-                          </span>
-                        ) : f.totalHoras ? (
-                          nfHoras.format(f.totalHoras)
-                        ) : (
-                          <Raya />
-                        )}
+                      {!conColchon && (
+                        <>
+                          <td style={{ ...td, color: "#64748b" }}>{f.horaIngreso2 || <Raya />}</td>
+                          <td style={{ ...td, color: "#64748b" }}>{f.horaEgreso2 || <Raya />}</td>
+                        </>
+                      )}
+                      <td style={{ ...td, fontWeight: 700, color: "#1b4332" }}>
+                        {f.totalHoras ? nfHoras.format(f.totalHoras) : <Raya />}
                       </td>
+                      {conColchon && (
+                        <>
+                          <td style={{ ...td, color: "#64748b" }}>{f.horaIngreso2 || <Raya />}</td>
+                          <td style={{ ...td, color: "#64748b" }}>{f.horaEgreso2 || <Raya />}</td>
+                          <td style={td} title="Colchón de horas: suma al contador Colch. Hs. de la carga de datos">
+                            {f.horasColchon ? (
+                              <span className="px-2 rounded-2" style={ESTILO_COLCHON}>
+                                {nfHoras.format(f.horasColchon)}
+                              </span>
+                            ) : (
+                              <Raya />
+                            )}
+                          </td>
+                        </>
+                      )}
                       {/* La tarea se lee entera con el ojo. */}
                       <td style={td}>
                         {f.tarea ? (
@@ -1323,8 +1426,18 @@ function PlanillaJornalizados({ establecimiento }) {
                   ))}
                   <tr className="fila-total">
                     <td style={{ ...td, textAlign: "left", fontWeight: 700, color: "#1b4332" }}>TOTAL</td>
-                    <td style={td} colSpan={5}></td>
+                    <td style={td} colSpan={conColchon ? 3 : 5}></td>
                     <td style={{ ...td, fontWeight: 700 }}>{nfHoras.format(totalHoras)}</td>
+                    {conColchon && (
+                      <>
+                        <td style={td} colSpan={2}></td>
+                        <td style={td}>
+                          <span className="px-2 rounded-2" style={ESTILO_COLCHON}>
+                            {nfHoras.format(totalColchon)}
+                          </span>
+                        </td>
+                      </>
+                    )}
                     <td style={td} colSpan={editable ? 2 : 1}></td>
                   </tr>
                 </>

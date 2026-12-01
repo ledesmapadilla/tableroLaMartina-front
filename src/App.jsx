@@ -58,6 +58,7 @@ const Proveedores = lazy(() => import("./components/compras/Proveedores"));
 import Footer from "./components/shared/Footer";
 import PaginaPrincipal from "./components/pages/PaginaPrincipal";
 const Inicio = lazy(() => import("./components/pages/Inicio"));
+const Dashboard = lazy(() => import("./components/pages/Dashboard"));
 const AltaCentrosCosto = lazy(() => import("./components/pages/AltaCentrosCosto"));
 const ProduccionAltaPersonal = lazy(() => import("./components/pages/ProduccionAltaPersonal"));
 const ProduccionAltaTareas = lazy(() => import("./components/pages/ProduccionAltaTareas"));
@@ -278,6 +279,9 @@ function LayoutDesktop() {
               <Route path="/login" element={<Login />} />
               <Route path="/" element={<PaginaPrincipal />} />
               <Route path="/inicio" element={<Inicio />} />
+              {/* El dashboard de las cuatro secciones (30/11/2026): botón al lado de Altas.
+                  Solo el superadmin; los demás vuelven a la principal. */}
+              <Route path="/dashboard" element={<RutaProtegida roles={["superadmin"]}><Dashboard /></RutaProtegida>} />
               {/* ── Compras ──
                   Se unificó con el Tablero el 06/09/2026. Trae su propio
                   login con roles; el resto del proyecto sigue abierto hasta
@@ -657,7 +661,8 @@ function LayoutDesktop() {
             </Routes>
             </Suspense>
           </main>
-          <Footer />
+          {/* El dashboard ocupa toda la pantalla: sin pie. */}
+          {pathname !== "/dashboard" && <Footer />}
         </div>
       </div>
   );

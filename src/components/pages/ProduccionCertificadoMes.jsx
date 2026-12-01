@@ -2236,6 +2236,7 @@ function ProduccionCertificadoMes({
             origen: "Parte",
             horas: Number(p.cantidad) || 0,
             texto: p.observacion || "",
+            parte: p,
           })),
         ...jornalizadosColchon.map((j) => ({
           id: `j-${j._id}`,
@@ -2243,12 +2244,58 @@ function ProduccionCertificadoMes({
           persona: j.persona?._id || "sin-persona",
           nombre: j.persona?.apellidoNombre || "(sin persona)",
           origen: "Jornalizado",
-          horas: Number(j.totalHoras) || 0,
+          jornalizado: j,
+          // Desde el 30/11/2026, las horas del colchón (el segundo tramo de
+          // Berdina); lo marcado antes contaba el total del día.
+          horas: Number(j.horasColchon ?? j.totalHoras) || 0,
           texto: j.tarea || "",
         })),
       ].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })),
     [partes, jornalizadosColchon]
   );
+  // Editar y borrar desde el modal (30/11/2026). El modal se cierra antes:
+  // el parte se edita en la fila de carga de esta pantalla y el jornalizado
+  // en la suya, que lo abre ya en edición.
+  const puedeEditarJornalizados = puede("produccion.certificacion", "editar");
+  const editarColchon = (r) => {
+    setVerColchon(false);
+    if (r.parte) editarParte(r.parte);
+    else navigate(`/produccion/jornalizados/${establecimiento}`, { state: { editar: r.jornalizado._id } });
+  };
+  const eliminarJornalizadoColchon = async (j) => {
+    const { isConfirmed } = await avisar({
+      icon: "warning",
+      title: "¿Eliminar el jornalizado?",
+      text: `${j.persona?.apellidoNombre || ""} — ${formatFecha(j.fecha)}`,
+      showCancelButton: true,
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+    });
+    if (!isConfirmed) return;
+    try {
+      const res = await fetch(`/api/jornalizados/${j._id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        avisar({ icon: "error", title: "No se pudo eliminar", text: err.error || "Error al eliminar" });
+        return;
+      }
+      setJornalizadosColchon((actuales) => actuales.filter((x) => x._id !== j._id));
+      avisar({ icon: "success", title: "Jornalizado eliminado", timer: 1300, showConfirmButton: false });
+    } catch {
+      avisar({ icon: "error", title: "Sin conexión", text: "No se pudo eliminar" });
+    }
+  };
+  const eliminarColchon = (r) => {
+    setVerColchon(false);
+    if (r.parte) eliminarParte(r.parte);
+    else eliminarJornalizadoColchon(r.jornalizado);
+  };
+  // Qué se puede tocar de cada fila: el parte, con la certificación abierta;
+  // el jornalizado, con permiso para editar (no depende del cierre).
+  const sePuedeTocar = (r) => (r.parte ? !cerrado && !r.parte.pagoDe : puedeEditarJornalizados);
+
   const redondearHs = (n) => Math.round(n * 100) / 100;
   const horasColchon = redondearHs(registrosColchon.reduce((a, r) => a + r.horas, 0));
   const botonColchon = (
@@ -2416,7 +2463,7 @@ function ProduccionCertificadoMes({
                 el total al pie. */}
             <Modal show={verColchon} onHide={() => setVerColchon(false)} size="lg" scrollable centered>
               <Modal.Header closeButton style={{ backgroundColor: "#1b4332", color: "#fff" }}>
-                <Modal.Title style={{ fontSize: "1rem", fontWeight: 700 }}>
+                <Modal.Title style={{ fontSize: "1rem", fontWeight: 400 }}>
                   Colch. Hs. — {titulo}
                   {periodo.desde && (
                     <span className="fw-normal ms-2" style={{ fontSize: "0.78rem", opacity: 0.8 }}>
@@ -2432,12 +2479,14 @@ function ProduccionCertificadoMes({
                     <div className="bg-white rounded-3" style={{ border: "1px solid #e2e8f0", overflow: "clip" }}>
                       <Table size="sm" className="mb-0 tabla-informe text-center align-middle">
                         <thead>
-                          <tr>
-                            <th style={{ width: "1%" }}>Fecha</th>
-                            <th className="text-start" style={{ width: "1%" }}>Personal</th>
-                            <th style={{ width: "1%" }}>De</th>
-                            <th style={{ width: "1%" }}>Horas</th>
-                            <th className="text-start">Observaciones / tarea realizada</th>
+                          {/* Sin negrita en todo el modal (30/11/2026). */}
+                          <tr style={{ fontWeight: 400 }}>
+                            <th style={{ width: "1%", fontWeight: 400 }}>Fecha</th>
+                            <th className="text-start" style={{ width: "1%", fontWeight: 400 }}>Personal</th>
+                            <th style={{ width: "1%", fontWeight: 400 }}>De</th>
+                            <th style={{ width: "1%", fontWeight: 400 }}>Horas</th>
+                            <th className="text-start" style={{ fontWeight: 400 }}>Observaciones / tarea realizada</th>
+                            <th style={{ width: "1%", fontWeight: 400 }}>Acciones</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2446,16 +2495,47 @@ function ProduccionCertificadoMes({
                               <td style={{ whiteSpace: "nowrap" }}>{formatFecha(r.fecha)}</td>
                               <td className="text-start" style={{ whiteSpace: "nowrap" }}>{r.nombre}</td>
                               <td>{r.origen}</td>
-                              <td className="fw-semibold">{nfDesvio.format(r.horas)}</td>
+                              <td>{nfDesvio.format(r.horas)}</td>
                               <td className="text-start" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                                 {r.texto || "—"}
+                              </td>
+                              <td>
+                                {sePuedeTocar(r) ? (
+                                  <div className="d-flex justify-content-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => editarColchon(r)}
+                                      className="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center rounded-2 p-0"
+                                      style={{ width: "22px", height: "22px" }}
+                                      title={r.parte ? "Editar el parte" : "Editar el jornalizado (abre Jornalizados)"}
+                                    >
+                                      <i className="bi bi-pencil" style={{ fontSize: "0.7rem" }}></i>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => eliminarColchon(r)}
+                                      className="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center rounded-2 p-0"
+                                      style={{ width: "22px", height: "22px" }}
+                                      title="Eliminar"
+                                    >
+                                      <i className="bi bi-trash" style={{ fontSize: "0.7rem" }}></i>
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span
+                                    className="text-muted"
+                                    title={r.parte ? "La certificación está cerrada" : "Sin permiso para editar"}
+                                  >
+                                    —
+                                  </span>
+                                )}
                               </td>
                             </tr>
                           ))}
                           <tr className="fila-total">
-                            <td className="text-start fw-bold" style={{ color: "#1b4332" }} colSpan={3}>TOTAL</td>
-                            <td className="fw-bold">{nfDesvio.format(horasColchon)}</td>
-                            <td></td>
+                            <td className="text-start" style={{ color: "#1b4332", fontWeight: 400 }} colSpan={3}>TOTAL</td>
+                            <td style={{ fontWeight: 400 }}>{nfDesvio.format(horasColchon)}</td>
+                            <td colSpan={2}></td>
                           </tr>
                         </tbody>
                       </Table>

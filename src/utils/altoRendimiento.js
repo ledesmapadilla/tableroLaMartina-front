@@ -89,11 +89,13 @@ export const precioVigente = (variables, idTarea, cliente, fecha) => {
  * normal.
  *
  * Pulverizado Nodriza va igual que Jacto y FMC desde el certificado de
- * noviembre 2026 de Berdina (partes desde el 26/10/2026, pedido el 30/11/2026);
+ * octubre 2026 de Berdina (partes desde el 26/09/2026, cuando se cargó su
+ * alto rendimiento; pedido el 30/11/2026 para noviembre y el 01/12/2026
+ * extendido a octubre);
  * los días anteriores siguen con la regla general.
  */
 const TODO_EL_DIA = new Set(["pulverizado jacto", "pulverizado fmc"]);
-const TODO_EL_DIA_DESDE = { "pulverizado nodriza": "2026-10-26" };
+const TODO_EL_DIA_DESDE = { "pulverizado nodriza": "2026-09-26" };
 const ESTABLECIMIENTO_ALTO = "caspinchango";
 
 const sinTildes = (t) =>
@@ -112,7 +114,7 @@ export const pagaAlto = (establecimiento, precio) =>
   precio.netoAlto !== null;
 
 // Cuánto del día va a cada precio. Con objetivo 9: hasta 8 al normal y el
-// resto al alto; en Jacto y FMC (y Nodriza desde el 26/10/2026), con 9 o más
+// resto al alto; en Jacto y FMC (y Nodriza desde el 26/09/2026), con 9 o más
 // todo al alto.
 export const esTodoElDia = (nombreTarea, fecha) => {
   const nombre = sinTildes(nombreTarea);

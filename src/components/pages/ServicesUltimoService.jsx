@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Button, Modal, Form, Table, Container } from "react-bootstrap";
 import Swal from "sweetalert2";
@@ -36,6 +36,18 @@ function ServicesUltimoService() {
   const [dropAño, setDropAño] = useState(false);
   const dropAñoRef = useRef(null);
   const [busquedaPatente, setBusquedaPatente] = useState("");
+  // Desde el Dashboard (30/11/2026) se llega con un filtro puesto: "Atrasado"
+  // (las del service atrasado) o "Parada". Se saca con la cruz del cartel.
+  const [filtroEstado, setFiltroEstado] = useState(useLocation().state?.filtroEstado || "");
+  const pasaFiltroEstado = (c) => {
+    if (!filtroEstado) return true;
+    if (filtroEstado === "Parada") return paradasAbiertas.has(c._id.toString());
+    const reg = ultimos.find((u) => u.camioneta?._id === c._id || u.camioneta === c._id);
+    const km = ultimosKm.find((u) => u.camioneta?._id === c._id || u.camioneta === c._id);
+    return getEstado(km?.kms, reg?.kms, c.patente)?.label === filtroEstado;
+  };
+  const visibles = (lista) =>
+    lista.filter((c) => c.patente.toLowerCase().includes(busquedaPatente.toLowerCase()) && pasaFiltroEstado(c));
   const [obsModalText, setObsModalText] = useState(null);
   const [guardandoObs, setGuardandoObs] = useState(false);
 
@@ -510,6 +522,25 @@ function ServicesUltimoService() {
                 </button>
               )}
             </div>
+
+            {/* El filtro que puso el Dashboard: rojo, como los filtros activos, con su cruz. */}
+            {filtroEstado && (
+              <span
+                className="d-inline-flex align-items-center gap-2 px-2 rounded-3"
+                style={{ height: "31px", fontSize: "0.8rem", color: "#b91c1c", border: "1px solid #dc2626", backgroundColor: "#fef2f2" }}
+              >
+                <i className="bi bi-funnel-fill"></i>
+                {filtroEstado === "Parada" ? "Paradas" : "Service atrasado"}
+                <button
+                  type="button"
+                  onClick={() => setFiltroEstado("")}
+                  title="Sacar el filtro"
+                  style={{ background: "none", border: "none", padding: 0, color: "#b91c1c", cursor: "pointer" }}
+                >
+                  <i className="bi bi-x-lg"></i>
+                </button>
+              </span>
+            )}
           </div>
 
           {/* Botón Excel alineado a la derecha */}
@@ -580,8 +611,7 @@ function ServicesUltimoService() {
               </tr>
             </thead>
             <tbody>
-              {camionetas
-                .filter((c) => c.patente.toLowerCase().includes(busquedaPatente.toLowerCase()))
+              {visibles(camionetas)
                 .map((c, idx) => {
                   const estaParada = paradasAbiertas.has(c._id.toString());
                   const reg = ultimos.find((u) => u.camioneta?._id === c._id || u.camioneta === c._id);
@@ -721,10 +751,10 @@ function ServicesUltimoService() {
                     </tr>
                   );
                 })}
-              {camionetas.filter((c) => c.patente.toLowerCase().includes(busquedaPatente.toLowerCase())).length === 0 && (
+              {visibles(camionetas).length === 0 && (
                 <tr>
                   <td colSpan={10} className="text-muted py-4">
-                    {busquedaPatente ? `Sin resultados para "${busquedaPatente}"` : "Sin datos"}
+                    {busquedaPatente ? `Sin resultados para "${busquedaPatente}"` : filtroEstado ? "Ninguna camioneta con ese filtro" : "Sin datos"}
                   </td>
                 </tr>
               )}

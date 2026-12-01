@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import SesionUsuario from "../shared/SesionUsuario";
 import MenuAltas from "../shared/MenuAltas";
 import { usePermisos } from "../../context/permisos";
+import { useAuth } from "../../context/AuthContext";
 import { GRUPO } from "../../utils/permisosCatalogo";
 import { grillaCentrada } from "../../utils/grillaTarjetas";
 
@@ -61,6 +62,7 @@ const secciones = [
 function PaginaPrincipal() {
   const navigate = useNavigate();
   const { puede } = usePermisos();
+  const { user } = useAuth();
   const [hoveredCard, setHoveredCard] = useState(null);
   // La grilla se arma con las tarjetas que se ven, no con las que hay: así
   // quedan centradas sean una, dos, tres o cuatro (utils/grillaTarjetas.js).
@@ -85,6 +87,19 @@ function PaginaPrincipal() {
           la sesión, que es del proyecto: se cierra desde acá, sin entrar a
           ninguna sección. */}
       <div className="d-flex justify-content-end align-items-center gap-3 px-4 pt-3 flex-shrink-0">
+        {/* El dashboard de las cuatro secciones (30/11/2026), con el mismo
+            aspecto que el botón Altas. Solo para el superadmin. */}
+        {user?.rol === "superadmin" && (
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          className="btn btn-sm d-flex align-items-center gap-2 rounded-3 px-3 py-1 text-white"
+          style={{ backgroundColor: "transparent", border: "1px solid rgba(255, 255, 255, 0.22)", fontWeight: 600, fontSize: "0.86rem" }}
+        >
+          <i className="bi bi-grid-1x2-fill"></i>
+          <span>Dashboard</span>
+        </button>
+        )}
         <MenuAltas
           colores={{ activo: "rgba(255, 255, 255, 0.15)", acento: "#334155", marca: "#0f172a", marcaFondo: "#f1f5f9" }}
         />
