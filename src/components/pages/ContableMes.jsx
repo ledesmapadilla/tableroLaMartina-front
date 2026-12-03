@@ -144,7 +144,7 @@ const revisar = async ({ problemas }, nombre) => {
  * nuevas, que hay que decir a cuál de La Martina equivalen (08/11/2026).
  * → true si el usuario eligió ir a Equivalencias.
  */
-const avisarDespues = async ({ problemas }, nombre) => {
+const avisarDespues = async ({ problemas }, nombre, anio, mes) => {
   if (problemas.length) {
     await Swal.fire({
       icon: "warning",
@@ -157,7 +157,7 @@ const avisarDespues = async ({ problemas }, nombre) => {
   }
   const unidades = await api.get("/contable/unidades").catch(() => null);
   const nuevas = Array.isArray(unidades?.nuevas) ? unidades.nuevas : [];
-  if (!nuevas.length) return false;
+  if (!nuevas.length) return avisarTareasNuevas(anio, mes);
   const lista = nuevas
     .map((u) => {
       const tareas = u.tareas.slice(0, 3).map((t) => `«${escapar(t)}»`).join(", ");
@@ -171,6 +171,41 @@ const avisarDespues = async ({ problemas }, nombre) => {
       `<div style="text-align:left;font-size:0.82rem">` +
       `<ul style="margin:0 0 8px;padding-left:18px;color:#334155">${lista}</ul>` +
       `<div style="color:#334155">Hay que decir a qué unidad de La Martina equivale${nuevas.length === 1 ? "" : " cada una"}: hasta entonces esas tareas no se pueden unir en Equivalencias.</div>` +
+      `</div>`,
+    width: "min(480px, 95vw)",
+    showCancelButton: true,
+    confirmButtonText: "Ir a Equivalencias",
+    cancelButtonText: "Después",
+    confirmButtonColor: "#1e293b",
+    cancelButtonColor: "#64748b",
+  });
+  return isConfirmed || avisarTareasNuevas(anio, mes);
+};
+
+/**
+ * Las tareas de Ctv que vinieron por primera vez en este Excel y no tienen
+ * tarea de La Martina (03/12/2026): quedan dadas de alta de este mes en
+ * adelante en Equivalencias, destacadas hasta que se les cargue la de LM.
+ * → true si el usuario eligió ir a Equivalencias.
+ */
+const avisarTareasNuevas = async (anio, mes) => {
+  const d = await api.get(`/contable/equivalencias?anio=${anio}&mes=${mes}`).catch(() => null);
+  if (!d) return false;
+  const k = Number(anio) * 100 + Number(mes);
+  const unidas = new Set((d.equivalencias || []).flatMap((e) => e.citrusvil || []));
+  const nuevas = (d.citrusvil || []).filter((c) => c.desde === k && !unidas.has(c.nombre)).map((c) => c.nombre);
+  if (!nuevas.length) return false;
+  const lista = nuevas
+    .slice(0, 8)
+    .map((t) => `<li style="margin-bottom:2px">${escapar(t)}</li>`)
+    .join("");
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    title: nuevas.length === 1 ? "Hay una tarea Ctv nueva" : `Hay ${nuevas.length} tareas Ctv nuevas`,
+    html:
+      `<div style="text-align:left;font-size:0.82rem">` +
+      `<ul style="margin:0 0 8px;padding-left:18px;color:#334155">${lista}${nuevas.length > 8 ? "<li>y otras</li>" : ""}</ul>` +
+      `<div style="color:#334155">Quedaron dadas de alta en Equivalencias de este mes en adelante, destacadas hasta que tengan su tarea de La Martina.</div>` +
       `</div>`,
     width: "min(480px, 95vw)",
     showCancelButton: true,
@@ -259,7 +294,7 @@ function ContableMes() {
         width: "300px",
       });
     }
-    if (await avisarDespues(leido, nombre)) return navigate(`/contable/${anio}/${mes}/equivalencias`);
+    if (await avisarDespues(leido, nombre, anio, mes)) return navigate(`/contable/${anio}/${mes}/equivalencias`);
     verTabla();
   };
 

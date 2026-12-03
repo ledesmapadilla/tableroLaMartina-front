@@ -231,6 +231,17 @@ function ContableEquivalencias() {
       [...new Set([...citrusvil.map((c) => c.nombre), ...tareasDeCitrusvil.keys(), ...costosDe.keys()])].sort(ordenar),
     [citrusvil, tareasDeCitrusvil, costosDe]
   );
+  // Las de Ctv que vinieron por primera vez en el Excel de este mes
+  // (03/12/2026): el back solo manda las que ya vinieron este mes o antes.
+  const nuevasDelMes = useMemo(
+    () => new Set(citrusvil.filter((c) => c.desde === delMes.anio * 100 + delMes.mes).map((c) => c.nombre)),
+    [citrusvil, delMes.anio, delMes.mes]
+  );
+  // Las de Ctv sin tarea de La Martina este mes: van destacadas hasta tenerla.
+  const sinLM = useMemo(
+    () => todasCitrusvil.filter((c) => !(tareasDeCitrusvil.get(c) || []).length),
+    [todasCitrusvil, tareasDeCitrusvil]
+  );
 
   const abrirEditar = (t) => {
     const e = porTarea.get(String(t._id));
@@ -900,6 +911,16 @@ function ContableEquivalencias() {
                 >
                   {cargando ? "—" : cantidad}
                 </span>
+                {/* Las de Ctv que todavía no tienen tarea de La Martina. */}
+                {clave === "ctv" && !cargando && sinLM.length > 0 && (
+                  <span
+                    className="px-2 rounded-pill"
+                    style={{ fontSize: "0.68rem", backgroundColor: "#f59e0b", color: "#fff" }}
+                    title="Tareas de Citrusvil sin equivalencia en La Martina"
+                  >
+                    {sinLM.length} sin LM
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1125,11 +1146,35 @@ function ContableEquivalencias() {
                   const conEquivalencia = ids.length > 0 || costosDe.has(c);
                   // La fila del listado si es agregada a mano (las únicas que se borran).
                   const agregada = filasCitrusvil.find((f) => f.nombre === c && f.borrable);
+                  // Sin tarea de La Martina: destacada hasta que la tenga (03/12/2026).
+                  const falta = !ids.length;
                   return (
-                    <tr key={c}>
-                      <td style={{ ...td, textAlign: "center", color: "#64748b" }}>{i + 1}</td>
+                    <tr key={c} className={falta ? "fila-provisoria" : undefined} title={falta ? "Falta su equivalencia en La Martina" : undefined}>
+                      <td
+                        style={{
+                          ...td,
+                         
+                          textAlign: "center",
+                          color: "#64748b",
+                          ...(falta ? { boxShadow: "inset 3px 0 0 #f59e0b" } : null),
+                        }}
+                      >
+                        {i + 1}
+                      </td>
                       <td style={{ ...td, fontWeight: 600 }}>
+                        {falta && (
+                          <i className="bi bi-exclamation-triangle-fill me-1" style={{ color: "#d97706" }}></i>
+                        )}
                         {c}
+                        {nuevasDelMes.has(c) && (
+                          <span
+                            className="ms-1 px-1 rounded"
+                            style={{ fontSize: "0.6rem", backgroundColor: "#f59e0b", color: "#fff", fontWeight: 700 }}
+                            title="Vino por primera vez en el Excel de este mes"
+                          >
+                            NUEVA
+                          </span>
+                        )}
                         {multiplicadores.get(c) && (
                                   <span className="ms-1 fw-bold" style={{ fontSize: "0.62rem", color: "#7c3aed" }} title="En las comparativas, cantidad y monto por este número">
                                     ×{multiplicadores.get(c)}
@@ -1162,7 +1207,7 @@ function ContableEquivalencias() {
                                 </div>
                               );
                             })
-                          : raya}
+                          : <span style={{ color: "#b45309", fontWeight: 600 }}>Falta cargar</span>}
                       </td>
                       <td style={td}>
                         {costosDe.get(c)?.length || alquileresDe.has(c) ? (

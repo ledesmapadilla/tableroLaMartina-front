@@ -238,6 +238,26 @@ const nombreMes = (clave) => {
   const [a, m] = clave.split("-");
   return `${MESES[Number(m) - 1] || m} ${a}`;
 };
+// Quincenas (01/12/2026): la 1° va del 1 al 14 y la 2° del 15 a fin de mes.
+const DIA_2DA_QUINCENA = 15;
+// Desde y hasta ("2026-12-01", "2026-12-14") de un mes "2026-12" y quincena
+// "1", "2" o "Todas" (el mes entero).
+const fechasDelPeriodo = (mes, quincena) => {
+  const [a, mm] = mes.split("-").map(Number);
+  const ultimo = new Date(a, mm, 0).getDate();
+  const dia = (d) => `${mes}-${String(d).padStart(2, "0")}`;
+  return [
+    dia(quincena === "2" ? DIA_2DA_QUINCENA : 1),
+    dia(quincena === "1" ? DIA_2DA_QUINCENA - 1 : ultimo),
+  ];
+};
+// Al entrar: el mes en curso y la quincena en la que cae hoy.
+const periodoDeHoy = () => {
+  const hoy = new Date();
+  const mes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+  const quincena = hoy.getDate() < DIA_2DA_QUINCENA ? "1" : "2";
+  return { mes, quincena, fechas: fechasDelPeriodo(mes, quincena) };
+};
 // Jornales (16/11/2026): se cuentan por día, nunca fracciones. Un día es un
 // jornal si llega a 6 hs de lunes a viernes (y domingo) o a 4 hs el sábado;
 // con menos, ese día no suma. Las horas del día son las de todos sus registros.
@@ -270,13 +290,15 @@ function ResumenJornalizados({ establecimiento }) {
   const campo = nombreEstablecimiento(establecimiento);
   const [jornales, setJornales] = useState([]);
   const [cargando, setCargando] = useState(true);
-  // Mes ("2026-10") y quincena: la 1° va del 1 al 15 y la 2° del 16 al
+  // Mes ("2026-10") y quincena: la 1° va del 1 al 14 y la 2° del 15 al
   // último día del mes. Los dos llenan Desde y Hasta, que es lo que filtra:
-  // así se puede correr una fecha a mano.
-  const [mes, setMes] = useState("Todos");
-  const [quincena, setQuincena] = useState("Todas");
-  const [desde, setDesde] = useState("");
-  const [hasta, setHasta] = useState("");
+  // así se puede correr una fecha a mano. Al entrar, el mes en curso y la
+  // quincena de hoy (01/12/2026).
+  const [inicial] = useState(periodoDeHoy);
+  const [mes, setMes] = useState(inicial.mes);
+  const [quincena, setQuincena] = useState(inicial.quincena);
+  const [desde, setDesde] = useState(inicial.fechas[0]);
+  const [hasta, setHasta] = useState(inicial.fechas[1]);
   const [filtroPersona, setFiltroPersona] = useState("Todos");
   const [verPersona, setVerPersona] = useState(null);
 
@@ -302,11 +324,13 @@ function ResumenJornalizados({ establecimiento }) {
     return [...mapa.entries()].sort((a, b) => comparar(a[1], b[1]));
   }, [jornales]);
 
-  // Los meses que tienen algo cargado, del más nuevo al más viejo.
+  // Los meses que tienen algo cargado, del más nuevo al más viejo. El mes en
+  // curso está siempre, aunque todavía no tenga nada: es el de entrada.
   const meses = useMemo(() => {
     const claves = new Set(jornales.map((j) => soloFecha(j.fecha).slice(0, 7)).filter(Boolean));
+    claves.add(inicial.mes);
     return [...claves].sort().reverse().map((k) => [k, nombreMes(k)]);
-  }, [jornales]);
+  }, [jornales, inicial.mes]);
 
   // Elegir mes o quincena pone las fechas. Una quincena sin mes toma el mes
   // más nuevo que tenga algo cargado.
@@ -320,11 +344,9 @@ function ResumenJornalizados({ establecimiento }) {
       setHasta("");
       return;
     }
-    const [a, mm] = m.split("-").map(Number);
-    const ultimo = new Date(a, mm, 0).getDate();
-    const dia = (d) => `${m}-${String(d).padStart(2, "0")}`;
-    setDesde(dia(nuevaQuincena === "2" ? 16 : 1));
-    setHasta(dia(nuevaQuincena === "1" ? 15 : ultimo));
+    const [d, h] = fechasDelPeriodo(m, nuevaQuincena);
+    setDesde(d);
+    setHasta(h);
   };
   // Una fecha cambiada a mano ya no es el mes ni la quincena elegidos.
   const cambiarFecha = (setter) => (valor) => {
@@ -485,8 +507,8 @@ function ResumenJornalizados({ establecimiento }) {
               vacio="Todas"
               onChange={(v) => elegirPeriodo(mes, v)}
               opciones={[
-                ["1", "1° (1 al 15)"],
-                ["2", "2° (16 a fin de mes)"],
+                ["1", "1° (1 al 14)"],
+                ["2", "2° (15 a fin de mes)"],
               ]}
             />
             <FiltroFecha etiqueta="Desde" valor={desde} onChange={cambiarFecha(setDesde)} />
@@ -676,9 +698,12 @@ function PlanillaJornalizados({ establecimiento }) {
   const [guardando, setGuardando] = useState(false);
   const refPersona = useRef(null);
 
-  // Filtros.
-  const [desde, setDesde] = useState("");
-  const [hasta, setHasta] = useState("");
+  // Filtros. Al entrar, Desde y Hasta son la quincena de hoy (01/12/2026);
+  // viniendo del modal Colch. Hs. arranca sin fechas, así el jornalizado a
+  // editar se ve aunque sea de otra quincena.
+  const [fechasIniciales] = useState(() => (aEditar ? ["", ""] : periodoDeHoy().fechas));
+  const [desde, setDesde] = useState(fechasIniciales[0]);
+  const [hasta, setHasta] = useState(fechasIniciales[1]);
   const [filtroPersona, setFiltroPersona] = useState("Todos");
   const [soloProvisorios, setSoloProvisorios] = useState(false);
 
