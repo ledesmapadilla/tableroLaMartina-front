@@ -13,7 +13,7 @@ import { exportarPlanilla } from "../../helpers/excel";
 import SelectBuscador from "../shared/SelectBuscador";
 import AyudaColumna from "../shared/AyudaColumna";
 import { ayudasComparativa } from "../../utils/ayudaComparativa";
-import { calcularComparativa } from "../../utils/calculoComparativa";
+import { calcularComparativa, partesDeComparativa } from "../../utils/calculoComparativa";
 import { BotonesObservacion, ModalesObservacion } from "../shared/ObservacionesComparativa";
 import { useObservaciones } from "../../utils/observacionesComparativa";
 
@@ -266,8 +266,8 @@ function ContableComparativa({ tipo = "cantidad", graficos = false, resultado = 
       .get(`/partes?desde=${desde}&hasta=${hasta}${periodo}&resumen=1&establecimiento=${campo.id}`)
       .then((partes) => {
         if (!vigente) return;
-        // "Uso interno" no es una persona: no se certifica (27/10/2026).
-        const deVerdad = (Array.isArray(partes) ? partes : []).filter((p) => !p.persona?.usoInterno);
+        // Solo los de Citrusvil (04/12/2026); "Uso interno" no se certifica.
+        const deVerdad = partesDeComparativa(partes);
         const { filas: filasCert, diasPorPersona } = calcularCertificado(
           deVerdad,
           base.variables,

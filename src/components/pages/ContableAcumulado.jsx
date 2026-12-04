@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import { api } from "../../services/api";
 import { CAMPOS_COMPARATIVA, MESES, TIPOS_COMPARATIVA, claveTarea } from "../../utils/contable";
 import { calcularAjustes, calcularCertificado } from "../../utils/certificado";
-import { calcularComparativa } from "../../utils/calculoComparativa";
+import { calcularComparativa, partesDeComparativa } from "../../utils/calculoComparativa";
 import Error404 from "./Error404";
 import { exportarPlanilla } from "../../helpers/excel";
 
@@ -53,7 +53,7 @@ async function calcularMes({ tipo, campo, anio, mes, tareas, alquileres, variabl
   // Los partes con las fechas de la certificación, igual que la comparativa.
   const claveMes = `${anio}-${String(mes).padStart(2, "0")}`;
   const partes = await api.get(`/partes?desde=${desde}&hasta=${hasta}&periodo=${claveMes}&resumen=1&${q}`);
-  const deVerdad = (Array.isArray(partes) ? partes : []).filter((p) => !p.persona?.usoInterno);
+  const deVerdad = partesDeComparativa(partes);
   const { filas: filasCert } = calcularCertificado(deVerdad, variables, base.ajustes, campo.id);
   return calcularComparativa({
     tipo,

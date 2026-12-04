@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { Container, Table, Button, Form, Modal } from "react-bootstrap";
@@ -7,6 +7,7 @@ import { cosechaDeParam } from "../../utils/cosechas";
 import { fmtPct } from "../../utils/sistemasManitou";
 import { FAMILIA_MANITOU, useUnidadReparacion } from "../../utils/familiasReparacion";
 import { usePermisos } from "../../context/permisos";
+import { useAuth } from "../../context/AuthContext";
 import NavbarSanPablo from "../shared/NavbarSanPablo";
 import IconoFamilia from "../shared/IconoFamilia";
 import Error404 from "./Error404";
@@ -51,7 +52,8 @@ const thCentro = { ...th, textAlign: "center" };
  * vacío lo borra. `onGuardar(valor)` guarda; después se muestra lo que quedó
  * en la fila (`actual`). `color(valor)` pinta el número.
  */
-function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () => "#000", oculto = false }) {
+// `motivo` (04/12/2026): el cartel cuando está deshabilitado.
+function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () => "#000", oculto = false, motivo = "Sin permiso para editar" }) {
   // Lo que se está escribiendo; null muestra lo guardado.
   const [borrador, setBorrador] = useState(null);
   const valor = borrador ?? actual ?? "";
@@ -78,7 +80,7 @@ function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () 
         {actual === null || actual === undefined ? (
           <BotonAccion
             icono="bi-plus-lg"
-            titulo={deshabilitado ? "Sin permiso para editar" : "Cargar el peso"}
+            titulo={deshabilitado ? motivo : "Cargar el peso"}
             variante="success"
             onClick={() => setVisible(true)}
             deshabilitado={deshabilitado}
@@ -135,7 +137,7 @@ function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () 
         onBlur={guardar}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         disabled={deshabilitado}
-        title={deshabilitado ? "Sin permiso para editar" : titulo}
+        title={deshabilitado ? motivo : titulo}
       />
       <span className="fw-bold" style={{ fontSize: "0.68rem", color: tono }}>
         %
@@ -178,22 +180,25 @@ function CirculoOk({ marcado, onClick, deshabilitado, titulo, tamano = 18 }) {
 }
 
 /**
- * El modal de las reparaciones de una fila de una Manitou (11/10/2026): una
- * tabla con el trabajo a realizar (`detalle`; la columna Problema se sacó el
- * 20/11/2026 y en las cargadas antes se borra al guardar), el círculo de
- * realizado con el + de los detalles de la reparación (`notas`, 18/10/2026,
- * se escriben en un renglón que se abre abajo) y el editar y borrar, y abajo
- * el renglón para sumar otra. Los
- * círculos, las ediciones y los borrados se guardan al tocarlos; Guardar
- * suma lo que haya quedado escrito y cierra. `onGuardar(lista)` manda la
- * lista entera y devuelve si quedó guardada.
+ * El modal de las reparaciones de una fila de una Manitou (11/10/2026;
+ * rearmado el 04/12/2026): una tabla con el trabajo a realizar (`detalle`),
+ * el trabajo realizado (`notas`; antes los "detalles" del + al lado del
+ * círculo de realizado, que se sacó) y las acciones, editar y borrar. Abajo,
+ * el renglón para sumar otra, con los dos textos.
+ *
+ * `realizado` sigue en la base (lo usa el Excel): en cada reparación que se
+ * agrega o se edita queda en sí cuando tiene el trabajo realizado escrito.
+ * Las viejas que no se tocan lo conservan.
+ *
+ * Las ediciones y los borrados se guardan al tocarlos; Guardar suma lo que
+ * haya quedado escrito y cierra. `onGuardar(lista)` manda la lista entera y
+ * devuelve si quedó guardada.
  */
 function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
-  const [nuevo, setNuevo] = useState({ detalle: "" });
-  // La que se corrige en su renglón: { id, detalle }.
+  const vacio = { detalle: "", notas: "" };
+  const [nuevo, setNuevo] = useState(vacio);
+  // La que se corrige en su renglón: { id, detalle, notas }.
   const [editando, setEditando] = useState(null);
-  // Los detalles abiertos debajo de su renglón: { id, texto }.
-  const [notas, setNotas] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const lista = fila?.reparaciones ?? [];
 
@@ -208,24 +213,18 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
 
   const conEdicion = (l) =>
     editando?.detalle.trim()
-      ? l.map((r) => (r._id === editando.id ? { ...r, detalle: editando.detalle } : r))
+      ? l.map((r) =>
+          r._id === editando.id
+            ? { ...r, detalle: editando.detalle, notas: editando.notas, realizado: Boolean(editando.notas.trim()) }
+            : r
+        )
       : l;
-  const conNotas = (l) => {
-    const r = notas && l.find((x) => x._id === notas.id);
-    return r && (r.notas || "") !== notas.texto ? l.map((x) => (x === r ? { ...x, notas: notas.texto } : x)) : l;
-  };
-  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, { ...nuevo, realizado: false }] : l);
-
-  const abrirNotas = (r) => setNotas(notas?.id === r._id ? null : { id: r._id, texto: r.notas || "" });
-
-  const guardarNotas = async () => {
-    if (await guardar(conNotas(lista))) setNotas(null);
-  };
+  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, { ...nuevo, realizado: Boolean(nuevo.notas.trim()) }] : l);
 
   const agregar = async (e) => {
     e?.preventDefault();
     if (!nuevo.detalle.trim()) return;
-    if (await guardar(conNuevo(lista))) setNuevo({ detalle: "" });
+    if (await guardar(conNuevo(lista))) setNuevo(vacio);
   };
 
   const guardarEdicion = async (e) => {
@@ -233,8 +232,6 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     if (!editando.detalle.trim()) return;
     if (await guardar(conEdicion(lista))) setEditando(null);
   };
-
-  const alternar = (r) => guardar(lista.map((x) => (x._id === r._id ? { ...x, realizado: !x.realizado } : x)));
 
   const borrar = async (r) => {
     const { isConfirmed } = await Swal.fire({
@@ -253,15 +250,14 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
   };
 
   const cerrar = () => {
-    setNuevo({ detalle: "" });
+    setNuevo(vacio);
     setEditando(null);
-    setNotas(null);
     onHide();
   };
 
   // Guardar: lo que quedó a medio editar o escrito sin Agregar, y se cierra.
   const guardarYCerrar = async () => {
-    const final = conNuevo(conNotas(conEdicion(lista)));
+    const final = conNuevo(conEdicion(lista));
     if (!sinEditar && final !== lista && !(await guardar(final))) return;
     cerrar();
     if (!sinEditar) {
@@ -269,15 +265,20 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     }
   };
 
-  const campoRenglon = (valor, onChange, placeholder, autoFocus) => (
+  // Un texto de varios renglones: Enter guarda, Shift+Enter baja de renglón.
+  const campoTexto = (valor, onChange, placeholder, alEnter, autoFocus) => (
     <Form.Control
+      as="textarea"
+      rows={2}
       className="rounded-3"
       size="sm"
       style={campo}
       value={valor}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => e.key === "Enter" && guardarEdicion(e)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) alEnter(e);
+      }}
       autoFocus={autoFocus}
     />
   );
@@ -285,14 +286,15 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
   return (
     <Modal show={Boolean(fila)} onHide={cerrar} centered size="lg" contentClassName="border-0 shadow-lg rounded-4">
       {encabezado}
-      <Modal.Body className="p-4">
+      {/* Placeholders más chicos y en gris claro (04/12/2026). */}
+      <Modal.Body className="p-4 form-placeholder-suave">
         <Table className="mb-0 tabla-informe" style={{ width: "100%", border: "1px solid #cbd5e1" }}>
           <thead>
             <tr>
               <th style={{ ...thCentro, width: "36px" }}>#</th>
               <th style={th}>Trabajo a realizar</th>
-              <th style={{ ...thCentro, width: "96px" }}>Realizado</th>
-              {!sinEditar && <th style={{ ...thCentro, width: "72px" }}></th>}
+              <th style={th}>Trabajo realizado</th>
+              {!sinEditar && <th style={{ ...thCentro, width: "80px" }}>Acciones</th>}
             </tr>
           </thead>
           <tbody>
@@ -305,43 +307,25 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
             ) : (
               lista.map((r, i) => {
                 const enEdicion = editando?.id === r._id;
-                const notasAbiertas = notas?.id === r._id;
                 return (
-                  <Fragment key={r._id}>
-                  <tr>
+                  <tr key={r._id}>
                     <td style={{ ...tdCentro, color: "#94a3b8" }}>{i + 1}</td>
                     <td style={{ ...td, whiteSpace: "pre-wrap" }}>
                       {enEdicion
-                        ? campoRenglon(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo a realizar", true)
+                        ? campoTexto(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo a realizar", guardarEdicion, true)
                         : r.detalle || r.problema}
                     </td>
-                    <td style={{ ...tdCentro, padding: "3px 5px" }}>
-                      {/* El + abre los detalles de la reparación; escritos, pasa
-                          a ser el ojo, que se abre aun sin permiso. */}
-                      <div className="d-flex justify-content-center align-items-center" style={{ gap: "6px" }}>
-                        <CirculoOk
-                          marcado={r.realizado}
-                          onClick={() => alternar(r)}
-                          deshabilitado={sinEditar || guardando}
-                          titulo={r.realizado ? "Realizado" : "Marcar como realizado"}
-                        />
-                        {r.notas ? (
-                          <BotonAccion
-                            icono="bi-eye"
-                            titulo="Ver los detalles de la reparación"
-                            variante="primary"
-                            onClick={() => abrirNotas(r)}
-                          />
-                        ) : (
-                          <BotonAccion
-                            icono="bi-plus-lg"
-                            titulo={sinEditar ? "Sin permiso para editar" : "Escribir los detalles de la reparación"}
-                            variante="success"
-                            onClick={() => abrirNotas(r)}
-                            deshabilitado={sinEditar}
-                          />
-                        )}
-                      </div>
+                    <td style={{ ...td, whiteSpace: "pre-wrap", color: "#475569" }}>
+                      {enEdicion ? (
+                        campoTexto(editando.notas, (v) => setEditando({ ...editando, notas: v }), "Trabajo realizado", guardarEdicion)
+                      ) : r.notas ? (
+                        r.notas
+                      ) : r.realizado ? (
+                        // Una vieja marcada realizada sin nada escrito.
+                        <span className="text-success fw-semibold">Realizado</span>
+                      ) : (
+                        <Raya />
+                      )}
                     </td>
                     {!sinEditar && (
                       <td style={tdCentro}>
@@ -364,68 +348,37 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
                                 icono="bi-pencil"
                                 titulo="Editar"
                                 variante="primary"
-                                onClick={() => setEditando({ id: r._id, detalle: r.detalle || r.problema || "" })}
+                                onClick={() =>
+                                  setEditando({ id: r._id, detalle: r.detalle || r.problema || "", notas: r.notas || "" })
+                                }
+                                deshabilitado={guardando}
                               />
-                              <BotonAccion icono="bi-trash" titulo="Borrar" variante="danger" onClick={() => borrar(r)} />
+                              <BotonAccion
+                                icono="bi-trash"
+                                titulo="Borrar"
+                                variante="danger"
+                                onClick={() => borrar(r)}
+                                deshabilitado={guardando}
+                              />
                             </>
                           )}
                         </div>
                       </td>
                     )}
                   </tr>
-                  {/* Los detalles, en un renglón abajo: sin permiso, solo se leen. */}
-                  {notasAbiertas && (
-                    <tr>
-                      <td style={tdCentro}></td>
-                      <td colSpan={sinEditar ? 2 : 3} style={{ ...td, backgroundColor: "#f8fafc" }}>
-                        <div className="fw-semibold text-secondary mb-1" style={{ fontSize: "0.74rem" }}>
-                          Detalles de la reparación
-                        </div>
-                        {sinEditar ? (
-                          <div style={{ whiteSpace: "pre-wrap", color: "#475569" }}>{r.notas}</div>
-                        ) : (
-                          <div className="d-flex align-items-start" style={{ gap: "6px" }}>
-                            <Form.Control
-                              as="textarea"
-                              rows={3}
-                              className="rounded-3"
-                              size="sm"
-                              style={campo}
-                              value={notas.texto}
-                              placeholder="Qué se hizo, repuestos usados, observaciones…"
-                              onChange={(e) => setNotas({ ...notas, texto: e.target.value })}
-                              autoFocus
-                            />
-                            <BotonAccion
-                              icono="bi-check-lg"
-                              titulo="Guardar"
-                              variante="success"
-                              onClick={guardarNotas}
-                              deshabilitado={guardando}
-                            />
-                            <BotonAccion icono="bi-x-lg" titulo="Cancelar" onClick={() => setNotas(null)} />
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                  </Fragment>
                 );
               })
             )}
           </tbody>
         </Table>
         {!sinEditar && (
-          <Form onSubmit={agregar} className="d-flex gap-2 mt-3">
-            <Form.Control
-              className="rounded-3"
-              size="sm"
-              style={campo}
-              value={nuevo.detalle}
-              placeholder="Trabajo a realizar"
-              onChange={(e) => setNuevo({ ...nuevo, detalle: e.target.value })}
-              autoFocus
-            />
+          <Form onSubmit={agregar} className="d-flex gap-2 mt-3 align-items-start">
+            <div className="flex-grow-1" style={{ flexBasis: 0 }}>
+              {campoTexto(nuevo.detalle, (v) => setNuevo({ ...nuevo, detalle: v }), "Trabajo a realizar", agregar, true)}
+            </div>
+            <div className="flex-grow-1" style={{ flexBasis: 0 }}>
+              {campoTexto(nuevo.notas, (v) => setNuevo({ ...nuevo, notas: v }), "Trabajo realizado (opcional)", agregar)}
+            </div>
             <Button
               size="sm"
               type="submit"
@@ -515,6 +468,10 @@ export default function ChequeosManitou({
   const navigate = useNavigate();
   const { puede } = usePermisos();
   const sinEditar = !puede("sanpablo.ingresos", "editar");
+  // El peso de las tareas lo cambia solo el superadmin (04/12/2026), en
+  // General y en cada unidad; los demás lo ven.
+  const { user } = useAuth();
+  const sinEditarPeso = user?.rol !== "superadmin";
 
   const [filas, setFilas] = useState(filasIniciales ?? []);
   const [cargando, setCargando] = useState(!filasIniciales);
@@ -1020,7 +977,8 @@ export default function ChequeosManitou({
                         <CampoPorcentaje
                           actual={f.peso}
                           onGuardar={(peso) => cambiar(f, { peso })}
-                          deshabilitado={sinEditar}
+                          deshabilitado={sinEditarPeso}
+                          motivo="El peso lo cambia solo el superadministrador"
                           titulo={
                             esGeneral
                               ? `Cuánto pesa la tarea en el sistema (se copia a cada ${familia.nombre})`

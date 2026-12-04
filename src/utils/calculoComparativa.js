@@ -2,6 +2,19 @@ import { claveTarea } from "./contable";
 import { precioVigente } from "./altoRendimiento";
 
 /**
+ * Los partes que entran en las comparativas (volumétrica y de costos, del
+ * mes y acumuladas; 04/12/2026): solo los del cliente Citrusvil, que es
+ * contra quien se compara. Los de otros clientes (Sauce Guacho, Altos de San
+ * Pablo, La Martina…) y los sin cliente no se consideran, tampoco su gasoil.
+ * "Uso interno" no tiene cliente, así que también queda afuera.
+ */
+export const CLIENTE_COMPARATIVA = "Citrusvil";
+export const partesDeComparativa = (partes) =>
+  (Array.isArray(partes) ? partes : []).filter(
+    (p) => String(p.cliente || "").trim().toLowerCase() === CLIENTE_COMPARATIVA.toLowerCase() && !p.persona?.usoInterno
+  );
+
+/**
  * El cálculo de las comparativas de Contable (volumétrica y costos), sacado
  * de ContableComparativa.jsx el 12/11/2026 para usarlo también en el
  * Acumulado del año. Las funciones de abajo son las de siempre; la última,
