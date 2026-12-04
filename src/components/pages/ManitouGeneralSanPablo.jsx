@@ -250,12 +250,10 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
   const [datos, setDatos] = useState(null); // { filas: { [sistema]: [] }, cotizaciones }
   // Un solo filtro para todos los sistemas.
   const [filtro, setFiltro] = useState(FILTRO_CHEQUEO_VACIO);
-  // Los sistemas agrupados (solo el título), por id. Se abre con todos
-  // agrupados (10/10/2026), salvo el sistema al que se vuelve desde sus
-  // repuestos (#sistema).
-  const [plegados, setPlegados] = useState(
-    () => new Set(SISTEMAS.map((s) => s.id).filter((id) => `#${id}` !== window.location.hash))
-  );
+  // Los sistemas agrupados (solo el título), por id. Desde el 03/12/2026 se
+  // abre con todo desplegado (antes, todos agrupados salvo el sistema al que
+  // se volvía desde sus repuestos).
+  const [plegados, setPlegados] = useState(() => new Set());
   const plegar = (id) =>
     setPlegados((prev) => {
       const nuevo = new Set(prev);

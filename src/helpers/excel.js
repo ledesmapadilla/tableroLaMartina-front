@@ -51,10 +51,27 @@ export async function descargar(wb, archivo) {
  * `letra` (12/11/2026): el tamaño de letra del encabezado y las filas. Sin
  * él, el de Excel (11).
  */
-export async function exportarPlanilla({ titulo, columnas, filas, hoja = "Datos", archivo, cortes = [], zoom, letra }) {
-  const conCorte = new Set(cortes);
+export async function exportarPlanilla({ archivo, ...hoja }) {
   const wb = await nuevoWorkbook();
-  const ws = wb.addWorksheet(hoja, zoom ? { views: [{ zoomScale: zoom }] } : undefined);
+  agregarHoja(wb, hoja);
+  await descargar(wb, archivo);
+}
+
+/**
+ * Una hoja con el formato de exportarPlanilla, en un workbook ya creado
+ * (03/12/2026): para los Excel con varias solapas, una por equipo. Mismas
+ * opciones que exportarPlanilla, salvo el archivo. El nombre de la hoja se
+ * recorta a 31 caracteres y sin los signos que Excel no acepta.
+ *
+ * `lineasNegras: true` (03/12/2026): las líneas finas entre celdas en negro,
+ * para que cada fila se vea separada al imprimir; sin él, el gris claro de
+ * siempre.
+ */
+export function agregarHoja(wb, { titulo, columnas, filas, hoja = "Datos", cortes = [], zoom, letra, lineasNegras = false }) {
+  const conCorte = new Set(cortes);
+  const fina = { style: "thin", color: { argb: lineasNegras ? "FF000000" : "FFE2E8F0" } };
+  const nombre = String(hoja).replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Datos";
+  const ws = wb.addWorksheet(nombre, zoom ? { views: [{ zoomScale: zoom }] } : undefined);
   const fechaHoy = new Date().toLocaleDateString("es-AR");
 
   // Titulo, cruzando todas las columnas
@@ -91,20 +108,23 @@ export async function exportarPlanilla({ titulo, columnas, filas, hoja = "Datos"
       // Una celda con varios renglones (una lista, uno por renglón) se ajusta
       // al texto y va a la izquierda, para que se lea (13/10/2026).
       const lista = typeof cell.value === "string" && cell.value.includes("\n");
-      cell.alignment = lista
+      // `izquierda: true` en la columna (03/12/2026): textos largos, como la
+      // tarea y su descripción, a la izquierda y ajustados.
+      cell.alignment = lista || columnas[nro - 1]?.izquierda
         ? { horizontal: "left", vertical: "middle", wrapText: true }
         : { horizontal: "center", vertical: "middle" };
+      // El arriba de la fila que sigue a un corte también va grueso: si no,
+      // su línea fina puede tapar la gruesa (con `lineasNegras` se nota).
+      const gruesa = { style: "medium", color: { argb: "FF1E293B" } };
       cell.border = {
-        top: { style: "thin", color: { argb: "FFE2E8F0" } },
-        bottom: conCorte.has(i)
-          ? { style: "medium", color: { argb: "FF1E293B" } }
-          : { style: "thin", color: { argb: "FFE2E8F0" } },
-        left: { style: "thin", color: { argb: "FFE2E8F0" } },
-        right: { style: "thin", color: { argb: "FFE2E8F0" } },
+        top: conCorte.has(i - 1) ? gruesa : fina,
+        bottom: conCorte.has(i) ? gruesa : fina,
+        left: fina,
+        right: fina,
       };
     });
   });
 
   ws.columns = columnas.map((c) => ({ width: c.ancho ?? 14 }));
-  await descargar(wb, archivo);
+  return ws;
 }

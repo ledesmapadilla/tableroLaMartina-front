@@ -90,6 +90,7 @@ const Camionetas = lazy(() => import("./components/pages/Camionetas"));
 const ReparacionesSanPablo = lazy(() => import("./components/pages/ReparacionesSanPablo"));
 const ManitousSanPablo = lazy(() => import("./components/pages/ManitousSanPablo"));
 const CarrosSanPablo = lazy(() => import("./components/pages/CarrosSanPablo"));
+const ReunionSanPablo = lazy(() => import("./components/pages/ReunionSanPablo"));
 const ReparacionCarros = lazy(() => import("./components/pages/ReparacionCarros"));
 const ReparacionCarrosGeneral = lazy(() => import("./components/pages/ReparacionCarrosGeneral"));
 import { CARROS_REPARACION } from "./utils/carrosReparacion";
@@ -236,8 +237,8 @@ function LayoutDesktop() {
   // pantallas de Tractores y Camionetas (02/11/2026; antes solo en las
   // tarjetas de cada una).
   const conBotonesFlotantes = /^\/(tractores|camionetas)(\/|$)/.test(pathname);
-  // En las tarjetas de Reparaciones San Pablo, el de Reunión: todavía sin
-  // pantalla, cae en el 404.
+  // En las tarjetas de Reparaciones San Pablo, el de Reunión: la planilla
+  // del estado de las reparaciones (ReunionSanPablo, 03/12/2026).
   const cosechaSanPablo = /^\/reparaciones\/sanpablo\/([^/]+)\/?$/.exec(pathname)?.[1];
 
   // El login cubre todo el proyecto. Se controla acá, en un solo punto, y no
@@ -637,6 +638,11 @@ function LayoutDesktop() {
               <Route
                 path="/reparaciones/sanpablo/:cosecha/carros"
                 element={<RutaCosecha><CarrosSanPablo /></RutaCosecha>}
+              />
+              {/* La planilla del botón de Reunión (03/12/2026). */}
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/reunion"
+                element={<RutaCosecha><ReunionSanPablo /></RutaCosecha>}
               />
               {/* Pulverizadoras: todavía no está construida. */}
               <Route path="/reparaciones/sanpablo/:cosecha/:tipo" element={<Error404 />} />

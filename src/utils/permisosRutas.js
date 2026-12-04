@@ -103,6 +103,8 @@ const REGLAS = [
   [/^\/colectivo/, GRUPO.colectivos],
 
   // ── Reparaciones San Pablo ──
+  // La planilla de Reunión (03/12/2026): el permiso del botón que la abre.
+  [/^\/reparaciones\/sanpablo\/\d+\/reunion/, "tablero.reunion"],
   [/^\/reparaciones\/sanpablo\/\d+\/(manitous|tolvas|carros|escaleras)/, "sanpablo.ingresos"],
 
   // ── Reunión ──

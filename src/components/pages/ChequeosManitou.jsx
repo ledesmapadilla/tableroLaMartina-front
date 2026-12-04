@@ -55,9 +55,9 @@ function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () 
   // Lo que se está escribiendo; null muestra lo guardado.
   const [borrador, setBorrador] = useState(null);
   const valor = borrador ?? actual ?? "";
-  // Con `oculto` (el peso, 21/10/2026) el valor no se ve: hay un ojo que se
-  // toca para verlo y escribirlo (un + si todavía no tiene); al salir se
-  // vuelve a tapar.
+  // Con `oculto` (el peso, 21/10/2026) el valor se ve chico y claro (antes un
+  // ojo, 03/12/2026) y se toca para escribirlo (un + si todavía no tiene); al salir
+  // vuelve a verse así.
   const [visible, setVisible] = useState(false);
 
   const guardar = async () => {
@@ -84,7 +84,17 @@ function CampoPorcentaje({ actual, onGuardar, deshabilitado, titulo, color = () 
             deshabilitado={deshabilitado}
           />
         ) : (
-          <BotonAccion icono="bi-eye" titulo="Ver el peso" variante="secondary" onClick={() => setVisible(true)} />
+          // El valor a la vista, chico y claro (03/12/2026; antes un ojo que
+          // lo destapaba). Tocándolo se escribe, como antes.
+          <button
+            type="button"
+            className="btn btn-link p-0 text-decoration-none"
+            style={{ fontSize: "0.62rem", color: "#94a3b8", fontWeight: 500, lineHeight: 1 }}
+            onClick={() => !deshabilitado && setVisible(true)}
+            title={deshabilitado ? "Peso de la tarea" : "Cambiar el peso"}
+          >
+            {`${actual}%`.replace(".", ",")}
+          </button>
         )}
       </div>
     );
@@ -1002,7 +1012,7 @@ export default function ChequeosManitou({
                     <td style={{ ...td, color: "#475569" }}>
                       {f.no_aplica ? <span style={{ fontWeight: 700 }}>NO APLICA</span> : f.descripcion || <Raya />}
                     </td>
-                    {/* En General a la vista; en una Manitou tapado con el ojo. */}
+                    {/* En General para escribir; en una Manitou chico y claro, se toca para cambiarlo. */}
                     <td style={{ ...tdCentro, padding: "3px 4px" }}>
                       {f.no_aplica ? (
                         <Raya />
