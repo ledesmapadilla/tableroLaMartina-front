@@ -213,6 +213,9 @@ export default function GasoilAuditorias() {
   // TableroBack/src/controllers/gasoil.controller.js.
   const puedeCorregirStock =
     !sinEditar && (user?.rol === 'comprador' || (user?.rol === 'superadmin' && user?.usuario === 'nacho'))
+  // El stock inicial ya cargado lo corrige solo el superadmin (07/12/2026).
+  // Copia de corrigeStockInicial en TableroBack/src/controllers/gasoil.controller.js.
+  const puedeCorregirStockInicial = !sinEditar && user?.rol === 'superadmin'
 
   const abrirStock = (s) => {
     setLitrosForm(s.stock?.litros ?? '')
@@ -518,7 +521,7 @@ export default function GasoilAuditorias() {
                   <span className="fw-bold" style={{ color, fontSize: '0.8rem' }}>
                     Stock inicial · {nombreTanque(s.campo, s.tipo)}
                   </span>
-                  {s.stock && puedeCorregirStock && (
+                  {s.stock && puedeCorregirStockInicial && (
                     <BotonAccion icono="bi-pencil" titulo="Corregir" variante="primary" onClick={() => abrirStock(s)} />
                   )}
                 </div>
