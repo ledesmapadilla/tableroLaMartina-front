@@ -277,6 +277,22 @@ const periodoDeHoy = () => {
 // con menos, ese día no suma. Las horas del día son las de todos sus registros.
 const HS_JORNAL_SEMANA = 6;
 const HS_JORNAL_SABADO = 4;
+// En la planilla (07/12/2026) el jornal es el día con 7 hs o más, cualquier día.
+const HS_JORNAL_PLANILLA = 7;
+// Los registros que llevan jornal en la planilla: uno por persona y día con
+// 7 hs o más (Total hs, sin el colchón). Si el día tiene varios registros se
+// suman (todos los cargados, no solo los filtrados) y el jornal va en el
+// primero que se ve.
+const idsConJornal = (todas, visibles) => {
+  const clave = (f) => `${f.persona?._id || ""}|${soloFecha(f.fecha)}`;
+  const horas = new Map();
+  todas.forEach((f) => horas.set(clave(f), (horas.get(clave(f)) || 0) + (Number(f.totalHoras) || 0)));
+  const primera = new Map();
+  visibles.forEach((f) => primera.has(clave(f)) || primera.set(clave(f), f._id));
+  return new Set(
+    [...primera].filter(([k]) => horas.get(k) + 1e-9 >= HS_JORNAL_PLANILLA).map(([, id]) => id)
+  );
+};
 const minimoDelDia = (dia) => {
   const [a, m, d] = dia.split("-").map(Number);
   return new Date(a, m - 1, d).getDay() === 6 ? HS_JORNAL_SABADO : HS_JORNAL_SEMANA;
@@ -721,6 +737,23 @@ function PlanillaJornalizados({ establecimiento }) {
   const [filtroPersona, setFiltroPersona] = useState("Todos");
   const [soloProvisorios, setSoloProvisorios] = useState(false);
 
+  // Arriba del efecto que la usa para abrir el que viene del modal Colch. Hs.
+  const editar = (f) => {
+    setEditando(f._id);
+    setForm({
+      fecha: soloFecha(f.fecha),
+      persona: f.persona?._id || "",
+      horaIngreso: f.horaIngreso || "",
+      horaEgreso: f.horaEgreso || "",
+      horaIngreso2: f.horaIngreso2 || "",
+      horaEgreso2: f.horaEgreso2 || "",
+      tarea: f.tarea || "",
+      // Sigue en provisorio hasta que se apague el botón.
+      provisorio: Boolean(f.provisorio),
+    });
+    refPersona.current?.focus();
+  };
+
   useEffect(() => {
     let vigente = true;
     const pedir = async (url) => {
@@ -789,6 +822,10 @@ function PlanillaJornalizados({ establecimiento }) {
   const hayFiltro = Boolean(desde || hasta || soloProvisorios || filtroPersona !== "Todos");
   const totalHoras = Math.round(filtradas.reduce((s, f) => s + (f.totalHoras || 0), 0) * 100) / 100;
   const totalColchon = Math.round(filtradas.reduce((s, f) => s + (f.horasColchon || 0), 0) * 100) / 100;
+  // Columna Jornales (07/12/2026): ver idsConJornal.
+  const conJornal = idsConJornal(filas, filtradas);
+  const jornalDe = (f) => (conJornal.has(f._id) ? 1 : 0);
+  const totalJornales = conJornal.size;
 
 
   const cambiar = (campoForm, valor) => setForm((f) => ({ ...f, [campoForm]: valor }));
@@ -916,22 +953,6 @@ function PlanillaJornalizados({ establecimiento }) {
     }
   };
 
-  const editar = (f) => {
-    setEditando(f._id);
-    setForm({
-      fecha: soloFecha(f.fecha),
-      persona: f.persona?._id || "",
-      horaIngreso: f.horaIngreso || "",
-      horaEgreso: f.horaEgreso || "",
-      horaIngreso2: f.horaIngreso2 || "",
-      horaEgreso2: f.horaEgreso2 || "",
-      tarea: f.tarea || "",
-      // Sigue en provisorio hasta que se apague el botón.
-      provisorio: Boolean(f.provisorio),
-    });
-    refPersona.current?.focus();
-  };
-
   const eliminar = async (f) => {
     const { isConfirmed } = await Swal.fire({
       icon: "warning",
@@ -964,8 +985,8 @@ function PlanillaJornalizados({ establecimiento }) {
     const wb = await nuevoWorkbook();
     const ws = wb.addWorksheet("Jornalizados");
     const columnas = conColchon
-      ? ["Fecha", "Personal", "Entrada", "Salida", "Total hs", "Ent. colchón", "Sal. colchón", "Total colchón", "Tarea realizada"]
-      : ["Fecha", "Personal", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs", "Tarea realizada"];
+      ? ["Fecha", "Personal", "Entrada", "Salida", "Total hs", "Jornales", "Ent. colchón", "Sal. colchón", "Total colchón", "Tarea realizada"]
+      : ["Fecha", "Personal", "Entrada 1", "Salida 1", "Entrada 2", "Salida 2", "Total hs", "Jornales", "Tarea realizada"];
     const colTarea = columnas.length;
 
     ws.mergeCells(1, 1, 1, columnas.length);
@@ -1007,8 +1028,8 @@ function PlanillaJornalizados({ establecimiento }) {
         f.horaIngreso || "-",
         f.horaEgreso || "-",
         ...(conColchon
-          ? [f.totalHoras || 0, f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.horasColchon || 0]
-          : [f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.totalHoras || 0]),
+          ? [f.totalHoras || 0, jornalDe(f), f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.horasColchon || 0]
+          : [f.horaIngreso2 || "-", f.horaEgreso2 || "-", f.totalHoras || 0, jornalDe(f)]),
         f.tarea || "-",
       ]);
       fila.eachCell({ includeEmpty: true }, (cell, col) => {
@@ -1023,8 +1044,8 @@ function PlanillaJornalizados({ establecimiento }) {
 
     const filaTotal = ws.addRow(
       conColchon
-        ? ["TOTAL", "", "", "", totalHoras, "", "", totalColchon, ""]
-        : ["TOTAL", "", "", "", "", "", totalHoras, ""]
+        ? ["TOTAL", "", "", "", totalHoras, totalJornales, "", "", totalColchon, ""]
+        : ["TOTAL", "", "", "", "", "", totalHoras, totalJornales, ""]
     );
     filaTotal.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.font = { bold: true, color: { argb: "FF1B4332" } };
@@ -1036,6 +1057,7 @@ function PlanillaJornalizados({ establecimiento }) {
     ws.columns = [
       { width: 14 },
       { width: 26 },
+      { width: 10 },
       { width: 10 },
       { width: 10 },
       { width: 10 },
@@ -1348,6 +1370,7 @@ function PlanillaJornalizados({ establecimiento }) {
                     <th style={th}>Entrada</th>
                     <th style={th}>Salida</th>
                     <th style={th}>Total hs</th>
+                    <th style={th} title="Un jornal por día con 7 hs o más">Jornales</th>
                     <th style={th}>Ent. colchón</th>
                     <th style={th}>Sal. colchón</th>
                     <th style={th}>Total colchón</th>
@@ -1359,6 +1382,7 @@ function PlanillaJornalizados({ establecimiento }) {
                     <th style={th}>Entrada 2</th>
                     <th style={th}>Salida 2</th>
                     <th style={th}>Total hs</th>
+                    <th style={th} title="Un jornal por día con 7 hs o más">Jornales</th>
                   </>
                 )}
                 <th style={th}>Tarea</th>
@@ -1368,7 +1392,7 @@ function PlanillaJornalizados({ establecimiento }) {
             <tbody>
               {filtradas.length === 0 ? (
                 <tr>
-                  <td colSpan={(editable ? 9 : 8) + (conColchon ? 1 : 0)} className="text-center text-muted py-4" style={td}>
+                  <td colSpan={(editable ? 10 : 9) + (conColchon ? 1 : 0)} className="text-center text-muted py-4" style={td}>
                     {cargando
                       ? "Cargando…"
                       : hayFiltro
@@ -1408,6 +1432,7 @@ function PlanillaJornalizados({ establecimiento }) {
                       <td style={{ ...td, fontWeight: 700, color: "#1b4332" }}>
                         {f.totalHoras ? nfHoras.format(f.totalHoras) : <Raya />}
                       </td>
+                      <td style={{ ...td, fontWeight: 600 }}>{jornalDe(f) || <Raya />}</td>
                       {conColchon && (
                         <>
                           <td style={{ ...td, color: "#64748b" }}>{f.horaIngreso2 || <Raya />}</td>
@@ -1467,6 +1492,7 @@ function PlanillaJornalizados({ establecimiento }) {
                     <td style={{ ...td, textAlign: "left", fontWeight: 700, color: "#1b4332" }}>TOTAL</td>
                     <td style={td} colSpan={conColchon ? 3 : 5}></td>
                     <td style={{ ...td, fontWeight: 700 }}>{nfHoras.format(totalHoras)}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{totalJornales}</td>
                     {conColchon && (
                       <>
                         <td style={td} colSpan={2}></td>
