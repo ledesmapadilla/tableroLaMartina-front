@@ -217,6 +217,79 @@ export default function GasoilAuditorias() {
   // Copia de corrigeStockInicial en TableroBack/src/controllers/gasoil.controller.js.
   const puedeCorregirStockInicial = !sinEditar && user?.rol === 'superadmin'
 
+  // ── Comentarios (07/12/2026) ──
+  // La conclusión de cada tanque en una auditoría, al lado del resultado. La
+  // escriben solo el gerente, el comprador y Nacho; los demás que ven el
+  // resultado la leen. Copia de comentaAuditoria en
+  // TableroBack/src/controllers/gasoil.controller.js.
+  const editaComentarios =
+    !sinEditar && (['gerente', 'comprador'].includes(user?.rol) || (user?.rol === 'superadmin' && user?.usuario === 'nacho'))
+
+  const abrirComentario = async (a, c) => {
+    const titulo =
+      `Auditoría del ${fecha(a.fechaPedido)} · ${tituloTanque(c.campo, c.tipo)}` +
+      (c.comentadoPor ? ` — escribió ${autorComentario(c)}` : '')
+    if (!editaComentarios) {
+      Swal.fire({ title: 'Comentarios', text: titulo, input: 'textarea', inputValue: c.comentario || '', inputAttributes: { readonly: true }, width: '440px', confirmButtonText: 'Cerrar', confirmButtonColor: '#1e293b' })
+      return
+    }
+    const { value, isConfirmed } = await Swal.fire({
+      title: 'Comentarios',
+      text: titulo,
+      input: 'textarea',
+      inputValue: c.comentario || '',
+      width: '440px',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#1e293b',
+      cancelButtonColor: '#64748b',
+    })
+    if (!isConfirmed) return
+    try {
+      await api.put(`${API_GASOIL}/auditorias/${a._id}/${c.campo}/comentario?tipo=${c.tipo}`, { comentario: value })
+      cargar()
+      Swal.fire({ icon: 'success', title: 'Guardado', timer: 1500, showConfirmButton: false, width: '300px' })
+    } catch (error) {
+      Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: error.message, width: '300px' })
+    }
+  }
+
+  // La celda: el comentario en un renglón (entero al pasar el mouse o al
+  // abrirlo), abajo quién lo escribió y cuándo, y el lápiz para quien escribe.
+  const autorComentario = (c) => (c.comentadoPor ? `${c.comentadoPor} · ${fechaHora(c.comentadoEn)}` : '')
+  const celdaComentario = (a, c) => (
+    <div className="d-flex align-items-center justify-content-between gap-2">
+      {c.comentario ? (
+        <button
+          type="button"
+          onClick={() => abrirComentario(a, c)}
+          className="btn btn-link p-0 border-0 text-start text-reset text-decoration-none"
+          style={{ fontSize: '0.7rem', minWidth: 0, lineHeight: 1.25 }}
+          title={`${c.comentario}${c.comentadoPor ? `\n— ${autorComentario(c)}` : ''}`}
+        >
+          <span className="d-block text-truncate">{c.comentario}</span>
+          {c.comentadoPor && (
+            <span className="d-block text-truncate text-muted" style={{ fontSize: '0.62rem' }}>
+              <i className="bi bi-person-fill me-1"></i>
+              {autorComentario(c)}
+            </span>
+          )}
+        </button>
+      ) : (
+        <Raya />
+      )}
+      {editaComentarios && (
+        <BotonAccion
+          icono="bi-pencil"
+          titulo={c.comentario ? 'Editar el comentario' : 'Escribir un comentario'}
+          variante="primary"
+          onClick={() => abrirComentario(a, c)}
+        />
+      )}
+    </div>
+  )
+
   const abrirStock = (s) => {
     setLitrosForm(s.stock?.litros ?? '')
     setFechaForm(s.stock?.fecha ? s.stock.fecha.slice(0, 10) : new Date().toISOString().slice(0, 10))
@@ -418,17 +491,22 @@ export default function GasoilAuditorias() {
   // La tabla del resultado copia la altura de cada fila de la de auditorías
   // (el encabezado incluido), así quedan parejas aunque una fila crezca. Se
   // vuelve a igualar cada vez que la de auditorías cambia de tamaño.
+  // La de comentarios (07/12/2026) también.
   const tablaRef = useRef(null)
   const resultadoRef = useRef(null)
+  const comentariosRef = useRef(null)
   useLayoutEffect(() => {
     const principal = tablaRef.current
-    const lado = resultadoRef.current
-    if (!principal || !lado) return
+    const lados = [resultadoRef.current, comentariosRef.current].filter(Boolean)
+    if (!principal || lados.length === 0) return
     const igualarFilas = () => {
-      const otras = lado.querySelectorAll('tr')
-      principal.querySelectorAll('tr').forEach((fila, i) => {
-        if (otras[i]) otras[i].style.height = `${fila.getBoundingClientRect().height}px`
-      })
+      const filas = principal.querySelectorAll('tr')
+      for (const lado of lados) {
+        const otras = lado.querySelectorAll('tr')
+        filas.forEach((fila, i) => {
+          if (otras[i]) otras[i].style.height = `${fila.getBoundingClientRect().height}px`
+        })
+      }
     }
     igualarFilas()
     const observador = new ResizeObserver(igualarFilas)
@@ -450,7 +528,9 @@ export default function GasoilAuditorias() {
       <Container
         fluid
         className="px-3 py-2 d-flex flex-column flex-grow-1"
-        style={{ maxWidth: '820px', width: '100%', margin: '0 auto', overflow: 'hidden' }}
+        // Más ancha para quien ve el resultado: lleva al lado la tabla de
+        // comentarios (07/12/2026).
+        style={{ maxWidth: verResultado ? '1100px' : '820px', width: '100%', margin: '0 auto', overflow: 'hidden' }}
       >
         <div className="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
           <div className="d-flex align-items-center gap-2">
@@ -615,7 +695,7 @@ export default function GasoilAuditorias() {
             derecha y aparte, la del resultado, que copia la altura de cada
             fila de la otra (igualarFilas). */}
         <div style={{ flex: '0 1 auto', minHeight: 0, overflow: 'auto' }}>
-          <div className="d-flex align-items-start gap-3" style={{ minWidth: esEncargado ? '560px' : '750px' }}>
+          <div className="d-flex align-items-start gap-3" style={{ minWidth: esEncargado ? '560px' : verResultado ? '1000px' : '750px' }}>
             <div
               className="shadow-sm bg-white rounded-3 flex-grow-1"
               style={{ overflow: 'clip', border: '1px solid #cbd5e1' }}
@@ -741,6 +821,44 @@ export default function GasoilAuditorias() {
                             style={bordeFila(a, n)}
                           >
                             <td style={tdCentro}>{celdaResultado(a, c)}</td>
+                          </tr>
+                        ))
+                      )
+                    )}
+                  </tbody>
+                </Table>
+              </div>
+            )}
+
+            {/* Los comentarios (07/12/2026), al lado del resultado y con las
+                mismas filas. */}
+            {verResultado && (
+              <div
+                className="shadow-sm bg-white rounded-3 flex-shrink-0"
+                style={{ width: '260px', overflow: 'clip', border: '1px solid #cbd5e1' }}
+              >
+                <Table ref={comentariosRef} className="mb-0 tabla-informe" style={{ width: '100%', tableLayout: 'fixed' }}>
+                  <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                    <tr>
+                      <th style={thCentro}>Comentarios</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lista.length === 0 ? (
+                      <tr>
+                        <td className="text-center text-muted py-4" style={td}>
+                          <Raya />
+                        </td>
+                      </tr>
+                    ) : (
+                      lista.map((a) =>
+                        a.cargas.map((c, n) => (
+                          <tr
+                            key={`${a._id}-${c.campo}-${c.tipo}`}
+                            className={claseFila(a, n)}
+                            style={bordeFila(a, n)}
+                          >
+                            <td style={td}>{celdaComentario(a, c)}</td>
                           </tr>
                         ))
                       )

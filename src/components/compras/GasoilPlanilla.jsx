@@ -209,9 +209,10 @@ export default function GasoilPlanilla() {
   }
 
   const totalIngresos = ingresosFiltrados.reduce((s, i) => s + (i.litros || 0), 0)
-  // Los totales de arriba cuentan desde el stock inicial (28/10/2026): el
-  // stock es lo que hay al cierre de su día, y entran los días siguientes. El
-  // back marca en cada día cuánto del consumo y del ingreso entra en la
+  // Los totales de arriba cuentan desde el stock inicial (28/10/2026). Desde
+  // el 07/12/2026 el stock es un corte, como la foto de una auditoría: lo
+  // cargado antes queda abajo y no cuenta; lo cargado después va arriba de la
+  // línea negra, en renglones propios (trasStock). El back marca en cada día cuánto del consumo y del ingreso entra en la
   // cuenta de las auditorías (consumoCuenta, ingresoCuenta). El saldo es el
   // stock inicial más eso, así coincide con lo que mide la auditoría mientras
   // no haya diferencia. Sin stock inicial cuenta todo, como antes.
@@ -232,13 +233,25 @@ export default function GasoilPlanilla() {
   const parcialConsumo = sumar(filasFiltradas, consumoCuenta)
   const parcialIngresos = sumar(filasFiltradas, ingresoCuenta)
   const desdeStock = filaStock ? ` desde el stock inicial del ${fecha(filaStock.fecha)}` : ''
-  // Un valor que no entra en la cuenta (del día del stock inicial o antes):
-  // más suave, y al pasar el mouse, por qué.
+  // Un valor que no entra en la cuenta, o entra en parte: más suave, y al
+  // pasar el mouse, por qué.
   const fueraDeCuenta = (total, cuenta) => cuenta != null && total != null && cuenta < total
-  // Los días del stock inicial o antes (no su renglón propio): la fecha
-  // también va más suave.
-  const diaFuera = (f) => Boolean(filaStock) && !f.esStock && aDia(f.fecha) <= aDia(filaStock.fecha)
-  const avisoCuenta = () => `No entra en la cuenta: el stock inicial ya es lo que había al cierre del ${fecha(filaStock?.fecha)}`
+  // Los días con algo y nada en la cuenta (no los renglones del stock ni de
+  // los ajustes): la fecha también va más suave.
+  const diaFuera = (f) =>
+    Boolean(filaStock) &&
+    !f.esStock &&
+    !f.esAjuste &&
+    (fueraDeCuenta(f.consumo, f.consumoCuenta) || fueraDeCuenta(f.ingreso, f.ingresoCuenta)) &&
+    !f.consumoCuenta &&
+    !f.ingresoCuenta
+  const momentoStock = filaStock?.momento
+    ? new Date(filaStock.momento).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : fecha(filaStock?.fecha)
+  const avisoCuenta = (total, cuenta) =>
+    cuenta > 0
+      ? `Entran en la cuenta ${litros(cuenta)} de ${litros(total)} lts: lo cargado después del stock inicial (${momentoStock})`
+      : `No entra en la cuenta: se cargó antes del stock inicial (${momentoStock})`
 
   // ── Excel: la solapa que se está viendo, con los filtros puestos ──
   const exportarExcel = () => {
@@ -301,7 +314,11 @@ export default function GasoilPlanilla() {
   const verDetalle = (f) => {
     setDetalle({ fila: f, partes: null })
     api
-      .get(`${API_GASOIL}/detalle?campo=${idCampo}&tipo=${tipo}&fecha=${f.fecha}`)
+      // Con stock inicial, solo los partes de su lado del corte (07/12/2026).
+      .get(
+        `${API_GASOIL}/detalle?campo=${idCampo}&tipo=${tipo}&fecha=${f.fecha}` +
+          (filaStock ? `&lado=${f.trasStock ? 'despues' : 'antes'}` : '')
+      )
       .then((lista) => setDetalle({ fila: f, partes: Array.isArray(lista) ? lista : [] }))
       .catch((error) => {
         setDetalle(null)
@@ -566,11 +583,22 @@ export default function GasoilPlanilla() {
                     <tr
                       // El stock inicial va en un renglón solo, con la misma
                       // fecha que el de su día (28/10/2026).
-                      key={f.esStock ? `stock-${f.fecha}` : f.esAjuste ? `ajuste-${f.auditoriaId}` : f.fecha}
+                      // Un día puede estar abajo y arriba del corte del stock
+                      // (07/12/2026): el de arriba lleva `trasStock`.
+                      key={f.esStock ? `stock-${f.fecha}` : f.esAjuste ? `ajuste-${f.auditoriaId}` : `${f.trasStock ? 'tras-' : ''}${f.fecha}`}
                       // El día del stock inicial (color del campo) y los de
                       // las auditorías (violeta), sombreados: de uno a otro
                       // va cada cuenta. Si caen el mismo día, manda el stock.
-                      className={f.stockInicial != null || f.auditoria != null || f.esAjuste ? 'fila-stock-inicial' : undefined}
+                      // El stock inicial lleva además la línea negra del
+                      // corte (07/12/2026): lo de arriba es lo que cuenta.
+                      className={
+                        [
+                          (f.stockInicial != null || f.auditoria != null || f.esAjuste) && 'fila-stock-inicial',
+                          f.esStock && 'fila-corte',
+                        ]
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
                       style={
                         f.stockInicial != null
                           ? { '--fondo-stock': campo.filaStock }
@@ -603,7 +631,7 @@ export default function GasoilPlanilla() {
                           ...tdNumero,
                           color: fueraDeCuenta(f.ingreso, f.ingresoCuenta) ? FUERA_DE_CUENTA : f.ingreso ? '#1d4ed8' : undefined,
                         }}
-                        title={fueraDeCuenta(f.ingreso, f.ingresoCuenta) ? avisoCuenta() : undefined}
+                        title={fueraDeCuenta(f.ingreso, f.ingresoCuenta) ? avisoCuenta(f.ingreso, f.ingresoCuenta) : undefined}
                       >
                         {numeroOVacio(f.ingreso)}
                       </td>
@@ -619,7 +647,7 @@ export default function GasoilPlanilla() {
                               ? 'Faltó gasoil en la auditoría: va como consumo'
                               : 'Sobró gasoil en la auditoría: va como consumo negativo'
                             : fueraDeCuenta(f.consumo, f.consumoCuenta)
-                            ? `${detalleConsumo(f)}. ${avisoCuenta()}`
+                            ? `${detalleConsumo(f)}. ${avisoCuenta(f.consumo, f.consumoCuenta)}`
                             : detalleConsumo(f)
                         }
                       >
