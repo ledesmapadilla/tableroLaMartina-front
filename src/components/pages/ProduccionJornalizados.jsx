@@ -238,24 +238,38 @@ const nombreMes = (clave) => {
   const [a, m] = clave.split("-");
   return `${MESES[Number(m) - 1] || m} ${a}`;
 };
-// Quincenas (01/12/2026): la 1° va del 1 al 14 y la 2° del 15 a fin de mes.
-const DIA_2DA_QUINCENA = 15;
-// Desde y hasta ("2026-12-01", "2026-12-14") de un mes "2026-12" y quincena
+// Quincenas (07/12/2026; antes 1–14 y 15–fin de mes): van del 26 al 10 y del
+// 11 al 25. Cada una es del mes en que termina: la 1° de diciembre va del 26
+// de noviembre al 10 de diciembre y la 2° del 11 al 25 de diciembre. El mes
+// entero, del 26 del anterior al 25.
+const DIA_FIN_1RA = 10;
+const DIA_FIN_2DA = 25;
+const claveMes = (a, m) => {
+  const f = new Date(a, m - 1, 1); // corrige m = 0 o 13
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`;
+};
+// El mes del período al que pertenece un día "2026-11-27" → "2026-12".
+const mesDelPeriodo = (dia) => {
+  const [a, m, d] = dia.split("-").map(Number);
+  return d > DIA_FIN_2DA ? claveMes(a, m + 1) : `${dia.slice(0, 7)}`;
+};
+// Desde y hasta ("2026-11-26", "2026-12-10") de un mes "2026-12" y quincena
 // "1", "2" o "Todas" (el mes entero).
 const fechasDelPeriodo = (mes, quincena) => {
   const [a, mm] = mes.split("-").map(Number);
-  const ultimo = new Date(a, mm, 0).getDate();
-  const dia = (d) => `${mes}-${String(d).padStart(2, "0")}`;
+  const anterior = claveMes(a, mm - 1);
+  const dia = (clave, d) => `${clave}-${String(d).padStart(2, "0")}`;
   return [
-    dia(quincena === "2" ? DIA_2DA_QUINCENA : 1),
-    dia(quincena === "1" ? DIA_2DA_QUINCENA - 1 : ultimo),
+    quincena === "2" ? dia(mes, DIA_FIN_1RA + 1) : dia(anterior, DIA_FIN_2DA + 1),
+    dia(mes, quincena === "1" ? DIA_FIN_1RA : DIA_FIN_2DA),
   ];
 };
-// Al entrar: el mes en curso y la quincena en la que cae hoy.
+// Al entrar: la quincena en la que cae hoy y su mes.
 const periodoDeHoy = () => {
   const hoy = new Date();
-  const mes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
-  const quincena = hoy.getDate() < DIA_2DA_QUINCENA ? "1" : "2";
+  const d = hoy.getDate();
+  const mes = mesDelPeriodo(`${claveMes(hoy.getFullYear(), hoy.getMonth() + 1)}-${String(d).padStart(2, "0")}`);
+  const quincena = d > DIA_FIN_1RA && d <= DIA_FIN_2DA ? "2" : "1";
   return { mes, quincena, fechas: fechasDelPeriodo(mes, quincena) };
 };
 // Jornales (16/11/2026): se cuentan por día, nunca fracciones. Un día es un
@@ -290,8 +304,8 @@ function ResumenJornalizados({ establecimiento }) {
   const campo = nombreEstablecimiento(establecimiento);
   const [jornales, setJornales] = useState([]);
   const [cargando, setCargando] = useState(true);
-  // Mes ("2026-10") y quincena: la 1° va del 1 al 14 y la 2° del 15 al
-  // último día del mes. Los dos llenan Desde y Hasta, que es lo que filtra:
+  // Mes ("2026-10") y quincena: la 1° va del 26 del mes anterior al 10 y la
+  // 2° del 11 al 25 (07/12/2026). Los dos llenan Desde y Hasta, que es lo que filtra:
   // así se puede correr una fecha a mano. Al entrar, el mes en curso y la
   // quincena de hoy (01/12/2026).
   const [inicial] = useState(periodoDeHoy);
@@ -327,7 +341,7 @@ function ResumenJornalizados({ establecimiento }) {
   // Los meses que tienen algo cargado, del más nuevo al más viejo. El mes en
   // curso está siempre, aunque todavía no tenga nada: es el de entrada.
   const meses = useMemo(() => {
-    const claves = new Set(jornales.map((j) => soloFecha(j.fecha).slice(0, 7)).filter(Boolean));
+    const claves = new Set(jornales.map((j) => soloFecha(j.fecha)).filter(Boolean).map(mesDelPeriodo));
     claves.add(inicial.mes);
     return [...claves].sort().reverse().map((k) => [k, nombreMes(k)]);
   }, [jornales, inicial.mes]);
@@ -507,8 +521,8 @@ function ResumenJornalizados({ establecimiento }) {
               vacio="Todas"
               onChange={(v) => elegirPeriodo(mes, v)}
               opciones={[
-                ["1", "1° (1 al 14)"],
-                ["2", "2° (15 a fin de mes)"],
+                ["1", "1° (26 al 10)"],
+                ["2", "2° (11 al 25)"],
               ]}
             />
             <FiltroFecha etiqueta="Desde" valor={desde} onChange={cambiarFecha(setDesde)} />
