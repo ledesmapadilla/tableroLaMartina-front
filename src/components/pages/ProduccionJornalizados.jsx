@@ -277,10 +277,10 @@ const periodoDeHoy = () => {
 // con menos, ese día no suma. Las horas del día son las de todos sus registros.
 const HS_JORNAL_SEMANA = 6;
 const HS_JORNAL_SABADO = 4;
-// En la planilla (07/12/2026) el jornal es el día con 7 hs o más, cualquier día.
-const HS_JORNAL_PLANILLA = 7;
+// En la planilla (07/12/2026) el jornal es el día con 6 hs o más, cualquier día (7 hs hasta el 07/12/2026).
+const HS_JORNAL_PLANILLA = 6;
 // Los registros que llevan jornal en la planilla: uno por persona y día con
-// 7 hs o más (Total hs, sin el colchón). Si el día tiene varios registros se
+// 6 hs o más (Total hs, sin el colchón). Si el día tiene varios registros se
 // suman (todos los cargados, no solo los filtrados) y el jornal va en el
 // primero que se ve.
 const idsConJornal = (todas, visibles) => {
@@ -1370,7 +1370,7 @@ function PlanillaJornalizados({ establecimiento }) {
                     <th style={th}>Entrada</th>
                     <th style={th}>Salida</th>
                     <th style={th}>Total hs</th>
-                    <th style={th} title="Un jornal por día con 7 hs o más">Jornales</th>
+                    <th style={th} title="Un jornal por día con 6 hs o más">Jornales</th>
                     <th style={th}>Ent. colchón</th>
                     <th style={th}>Sal. colchón</th>
                     <th style={th}>Total colchón</th>
@@ -1382,7 +1382,7 @@ function PlanillaJornalizados({ establecimiento }) {
                     <th style={th}>Entrada 2</th>
                     <th style={th}>Salida 2</th>
                     <th style={th}>Total hs</th>
-                    <th style={th} title="Un jornal por día con 7 hs o más">Jornales</th>
+                    <th style={th} title="Un jornal por día con 6 hs o más">Jornales</th>
                   </>
                 )}
                 <th style={th}>Tarea</th>
