@@ -4,7 +4,7 @@ import Swal from "sweetalert2";
 import { api } from "../../services/api";
 import { usePermisos } from "../../context/permisos";
 import { cosechaDeParam } from "../../utils/cosechas";
-import { compararCC } from "../../utils/ordenCC";
+import { compararCarros } from "../../utils/ordenCC";
 import { CARROS_REPARACION } from "../../utils/carrosReparacion";
 import { etiquetaEstado, fmtPct } from "../../utils/sistemasManitou";
 import { traerAvancesManitou, avanceTotalManitous } from "../../utils/avanceManitous";
@@ -12,14 +12,8 @@ import NavbarSanPablo from "../shared/NavbarSanPablo";
 import TarjetasSanPablo from "../shared/TarjetasSanPablo";
 import { ordenarTarjetas } from "../../utils/ordenTarjetas";
 
-// Los carros con letra (29/10/2026) van según su número: el 8C después del 8
-// (o del 7 si no hay 8) y no al final, como en compararCC.
-const compararCarros = (a, b) => {
-  const x = /^(\d+)\s*(.*)$/.exec((a || "").trim());
-  const y = /^(\d+)\s*(.*)$/.exec((b || "").trim());
-  if (!x || !y) return compararCC(a, b);
-  return Number(x[1]) - Number(y[1]) || x[2].localeCompare(y[2], "es", { sensitivity: "base" });
-};
+// Los carros con letra (29/10/2026) van según su número: compararCarros
+// (utils/ordenCC.js).
 
 /**
  * Reparación carros (28/10/2026), desde el botón de Carros porta escaleras /
@@ -203,6 +197,7 @@ export default function ReparacionCarros({ tipo = "escaleras" }) {
           porFila={porFila}
           maxWidth={`min(1500px, calc((100vh - ${familia ? 175 : 115}px) * ${porFila / filas}))`}
           chicas
+          compactas={config.compactas}
         />
       )}
     </div>

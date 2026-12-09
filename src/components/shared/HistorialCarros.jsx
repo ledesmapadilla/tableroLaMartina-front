@@ -1,5 +1,5 @@
 import { Modal, Table } from "react-bootstrap";
-import { compararCC } from "../../utils/ordenCC";
+import { compararCarros, esSinNumero } from "../../utils/ordenCC";
 import { th as thBase, td, tdCentro } from "../compras/formato";
 import { Raya } from "../compras/estilos";
 
@@ -38,12 +38,13 @@ export default function HistorialCarros({ show, onHide, cosecha, ingresos }) {
   // Solo los movimientos con carro: las nuevas, las bajas y los ingresos S/N
   // no tienen.
   for (const i of ingresos) {
-    if (!i.cc || i.nuevas || i.baja) continue;
+    // Ni el "S/N" del padrón (09/12/2026): no es un carro.
+    if (!i.cc || i.nuevas || i.baja || esSinNumero(i.cc.cc)) continue;
     const fila = filaDe(i);
     if (i.retiro) fila.salida = { fecha: i.fechaIngreso, quien: i.ingresadoPor };
     else fila.entrada = { fecha: i.fechaIngreso, quien: i.ingresadoPor };
   }
-  const historial = [...porCarro.values()].sort((a, b) => compararCC(a.cc, b.cc));
+  const historial = [...porCarro.values()].sort((a, b) => compararCarros(a.cc, b.cc));
   // Los que entraron y todavía no salieron.
   const carrosEnSanPablo = historial.filter((f) => f.entrada && !f.salida);
   const enSanPablo = carrosEnSanPablo.length;

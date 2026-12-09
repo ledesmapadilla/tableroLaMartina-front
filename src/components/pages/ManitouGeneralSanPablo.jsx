@@ -81,7 +81,7 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
   const esGeneral = unidad === "general";
   const { valida, nombre: nombreUnidad } = useUnidadReparacion(familia, unidad);
   const SISTEMAS = familia.sistemas;
-  const tarjetas = SISTEMAS.map((t) => ({ ...t, ...cian }));
+  const tarjetas = SISTEMAS.map((t, i) => ({ ...t, ...cian, nuevaFila: familia.nuevaFila?.includes(i) }));
   // En una pantalla baja no se achican más: los títulos dejarían de entrar.
   const anchoGeneral = familia.anchoGeneral ?? `max(${ANCHO_GENERAL}, 480px)`;
   // El color de la familia, para el título.
@@ -1013,7 +1013,7 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
            de las de la cosecha. Arriba, bien visible, que es Manitou, y los
            responsables. */
         <TarjetasSanPablo
-          tarjetas={esGeneral ? [...tarjetas, tarjetaPresupuesto] : tarjetas}
+          tarjetas={esGeneral ? [...tarjetas, { ...tarjetaPresupuesto, nuevaFila: Boolean(familia.nuevaFila) }] : tarjetas}
           base={`${raiz}/${unidad}`}
           porFila={familia.porFila}
           maxWidth={esGeneral ? anchoGeneral : ANCHO}

@@ -51,3 +51,23 @@ carro, y la salida de un retiro, el del retiro. Componentes en
 `shared/FrenteSanPablo.jsx`.
 
 Todo lo cargado antes de las cosechas quedó en la 2027.
+
+## Colectivos con plantilla (09/12/2026)
+
+Colectivos funciona como Manitous y Tolvas: **General es la plantilla** y lo
+que se carga ahí se copia a cada colectivo del padrón (equipo "Colectivo"),
+donde se trabaja (avance %, peso, no aplica, detalle de reparación,
+repuestos, cotizar y pedir con grupo "Colectivos"). Son las mismas pantallas
+con `FAMILIA_COLECTIVO` (utils/familiasReparacion.js); en el back es la
+segunda familia de `FAMILIAS_PADRON` (catalogos/tolvas.js), con sección
+`colectivo-<id del CC>` y General `colectivos-general`. Pesos en
+PesosColectivo, fechas de cada colectivo en FechaLimiteColectivo; la total
+sigue en FechaLimiteEscaleras.colectivos. También salen en la planilla de
+Reunión, en su solapa.
+
+Las seis tarjetas salen del checklist de mantenimiento (Mercedes Benz 1418,
+"Check list colectivos-Victor.pdf"). Electricidad y Carrocería estuvieron
+juntas unas horas; se separaron con scripts/separarElectricidadCarroceria.js.
+Las 28 tareas se cargaron en la cosecha 2027 con
+`TableroBack/scripts/cargarColectivosGeneral.js` (no duplica). Un colectivo
+nuevo en el padrón recibe la plantilla al darlo de alta.

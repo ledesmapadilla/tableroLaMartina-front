@@ -25,14 +25,19 @@ import TractorIcon from "./TractorIcon";
  * ícono y el título quedan a la misma altura en todas, con uno o dos renglones.
  * `ajustadas` (31/10/2026, General de Manitous): menos margen a los costados,
  * para que los títulos largos entren en dos renglones y las filas midan igual.
+ * `compactas` (09/12/2026, las de cada colectivo): ícono y letras más chicos
+ * y el alto fijo, que no depende de lo que tenga: cada renglón entra en una
+ * línea y lo que sobra se corta con "…".
  */
-export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, chicas = false, iconoChico = false, parejas = false, ajustadas = false, children }) {
+export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, chicas = false, iconoChico = false, parejas = false, ajustadas = false, compactas = false, children }) {
   const navigate = useNavigate();
   const [hoveredCard, setHoveredCard] = useState(null);
   const gap = chicas ? "1rem" : "1.75rem";
   // `iconoChico` (28/10/2026, las Manitou) achica solo el ícono.
-  const caja = parejas ? "54px" : chicas ? "40px" : iconoChico ? "44px" : "64px";
-  const icono = parejas ? "1.75rem" : chicas ? "1.3rem" : iconoChico ? "1.45rem" : "2.1rem";
+  const caja = compactas ? "28px" : parejas ? "54px" : chicas ? "40px" : iconoChico ? "44px" : "64px";
+  const icono = compactas ? "0.95rem" : parejas ? "1.75rem" : chicas ? "1.3rem" : iconoChico ? "1.45rem" : "2.1rem";
+  // Un renglón que no estira la tarjeta: lo que no entra, con "…".
+  const unRenglon = compactas ? { maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : {};
 
   return (
     <div
@@ -57,13 +62,14 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                 no suma alto: los márgenes negativos se comen su gap. */}
             {t.nuevaFila && <div style={{ flexBasis: "100%", height: 0, margin: `calc(${gap} / -2) 0` }} />}
             <div
-              className={`d-flex ${apaisada ? "flex-row gap-3 p-2" : `flex-column ${ajustadas ? "p-1" : parejas ? "p-2" : "p-3"}`} align-items-center justify-content-center text-center`}
+              className={`d-flex ${apaisada ? "flex-row gap-3 p-2" : `flex-column ${compactas ? "" : ajustadas ? "p-1" : parejas ? "p-2" : "p-3"}`} align-items-center justify-content-center text-center`}
               style={{
                 background: isHovered ? t.hoverBg : t.bg,
                 borderRadius: chicas ? "14px" : "20px",
                 width: `calc((100% - ${porFila - 1} * ${gap}) / ${porFila} * ${ancho} + ${ancho - 1} * ${gap})`,
                 aspectRatio: `${ancho} / ${alto}`,
-                ...((parejas || ajustadas) && { minHeight: 0 }),
+                ...((parejas || ajustadas || compactas) && { minHeight: 0 }),
+                ...(compactas && { overflow: "hidden", padding: "22px 6px 20px" }),
                 boxShadow: isHovered
                   ? `0 20px 36px -8px rgba(0, 0, 0, 0.45), 0 0 20px ${t.accentColor}40`
                   : "0 10px 25px -4px rgba(0, 0, 0, 0.25)",
@@ -88,11 +94,12 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                   centro. */}
               {t.torta && typeof t.avance === "number" ? (
                 <div
-                  className={`${chicas ? "mb-2" : "mb-3"} d-flex align-items-center justify-content-center`}
+                  className={`${compactas ? "mb-1" : chicas ? "mb-2" : "mb-3"} d-flex align-items-center justify-content-center`}
                   title={t.avanceTitulo}
                   style={{
-                    width: chicas ? "72px" : "104px",
-                    height: chicas ? "72px" : "104px",
+                    width: compactas ? "52px" : chicas ? "72px" : "104px",
+                    height: compactas ? "52px" : chicas ? "72px" : "104px",
+                    flexShrink: 0,
                     borderRadius: "50%",
                     background: `conic-gradient(#facc15 0 ${Math.min(t.avance, 100)}%, rgba(255, 255, 255, 0.2) 0)`,
                     border: "1px solid rgba(255, 255, 255, 0.35)",
@@ -108,7 +115,7 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                       borderRadius: "50%",
                       background: isHovered ? t.hoverBg : t.bg,
                       color: "#facc15",
-                      fontSize: chicas ? "0.9rem" : "1.2rem",
+                      fontSize: compactas ? "0.72rem" : chicas ? "0.9rem" : "1.2rem",
                       lineHeight: 1,
                     }}
                   >
@@ -117,11 +124,12 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                 </div>
               ) : (
                 <div
-                  className={`${apaisada ? "" : chicas ? "mb-2" : "mb-3"} d-flex align-items-center justify-content-center`}
+                  className={`${apaisada ? "" : compactas ? "mb-1" : chicas ? "mb-2" : "mb-3"} d-flex align-items-center justify-content-center`}
                   style={{
                     width: caja,
                     height: caja,
-                    borderRadius: chicas ? "10px" : "16px",
+                    flexShrink: 0,
+                    borderRadius: compactas ? "8px" : chicas ? "10px" : "16px",
                     backgroundColor: "rgba(255, 255, 255, 0.1)",
                     border: "1px solid rgba(255, 255, 255, 0.16)",
                     boxShadow: "0 6px 16px rgba(0, 0, 0, 0.15)",
@@ -137,8 +145,9 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
               <h3
                 className="fw-bold mb-0 text-white"
                 style={{
-                  fontSize: parejas ? "1.05rem" : chicas ? "0.9rem" : "1.2rem",
+                  fontSize: compactas ? "0.8rem" : parejas ? "1.05rem" : chicas ? "0.9rem" : "1.2rem",
                   lineHeight: 1.25,
+                  ...unRenglon,
                   ...(parejas && !apaisada && { minHeight: "2.5em" }),
                 }}
               >
@@ -146,17 +155,19 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
               </h3>
               {t.subtitulo && (
                 <div
-                  className="fw-semibold mt-1"
-                  style={{ fontSize: chicas ? "0.7rem" : "0.8rem", lineHeight: 1.2, color: t.accentColor }}
+                  className={`fw-semibold ${compactas ? "" : "mt-1"}`}
+                  style={{ fontSize: compactas ? "0.6rem" : chicas ? "0.7rem" : "0.8rem", lineHeight: 1.2, color: t.accentColor, ...unRenglon }}
+                  title={compactas ? t.subtitulo : undefined}
                 >
                   {t.subtitulo}
                 </div>
               )}
               {t.fechaLimite && (
                 <div
-                  className={`${t.fechaAbajo ? "" : "mt-3 "}text-nowrap`}
+                  className={`${t.fechaAbajo ? "" : compactas ? "mt-1 " : "mt-3 "}text-nowrap`}
                   style={{
-                    fontSize: chicas ? "0.7rem" : "0.8rem",
+                    fontSize: compactas ? "0.6rem" : chicas ? "0.7rem" : "0.8rem",
+                    ...unRenglon,
                     lineHeight: 1.2,
                     color: "#fde68a",
                     // Al pie, sin correr el nombre del centro, como la etiqueta.
@@ -181,17 +192,18 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                   className="d-flex align-items-center gap-2"
                   style={{
                     position: "absolute",
-                    top: chicas ? "10px" : "16px",
+                    top: compactas ? "6px" : chicas ? "10px" : "16px",
                     left: "50%",
                     transform: "translateX(-50%)",
                     width: "84%",
+                    ...(compactas && { gap: "4px" }),
                   }}
                   title={t.avanceTitulo}
                 >
                   <div
                     style={{
                       flex: 1,
-                      height: chicas ? "10px" : "14px",
+                      height: compactas ? "7px" : chicas ? "10px" : "14px",
                       borderRadius: "7px",
                       backgroundColor: "rgba(255, 255, 255, 0.22)",
                       border: "1px solid rgba(255, 255, 255, 0.35)",
@@ -209,24 +221,25 @@ export default function TarjetasSanPablo({ tarjetas, base, porFila, maxWidth, ch
                       }}
                     />
                   </div>
-                  <span className="fw-bold" style={{ fontSize: chicas ? "0.95rem" : "1.25rem", lineHeight: 1, color: "#facc15" }}>
+                  <span className="fw-bold" style={{ fontSize: compactas ? "0.72rem" : chicas ? "0.95rem" : "1.25rem", lineHeight: 1, color: "#facc15" }}>
                     {t.avance.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%
                   </span>
                 </div>
               )}
               {t.etiqueta && (
                 <span
-                  className={`${t.etiqueta.numero ? "fw-normal" : "fw-bold"} px-2 py-1 rounded-pill d-inline-flex align-items-center gap-1`}
+                  className={`${t.etiqueta.numero ? "fw-normal" : "fw-bold"} ${compactas ? "" : "px-2 py-1 "}rounded-pill d-inline-flex align-items-center gap-1`}
                   style={{
                     // Al pie de la tarjeta, sin correr el nombre del centro.
                     position: "absolute",
-                    bottom: chicas ? "8px" : "14px",
+                    bottom: compactas ? "4px" : chicas ? "8px" : "14px",
                     left: "50%",
                     transform: "translateX(-50%)",
                     whiteSpace: "nowrap",
                     backgroundColor: t.etiqueta.color,
                     color: "#fff",
-                    fontSize: chicas ? "0.66rem" : "0.74rem",
+                    fontSize: compactas ? "0.56rem" : chicas ? "0.66rem" : "0.74rem",
+                    ...(compactas && { padding: "2px 6px" }),
                     lineHeight: 1,
                   }}
                 >

@@ -6,7 +6,7 @@ import { api } from "../../services/api";
 import { cosechaDeParam } from "../../utils/cosechas";
 import { fmtPct } from "../../utils/sistemasManitou";
 import { traerAvancesManitou, avanceTotalManitous } from "../../utils/avanceManitous";
-import { FAMILIA_TOLVA, traerUnidades } from "../../utils/familiasReparacion";
+import { FAMILIA_COLECTIVO, FAMILIA_TOLVA, traerUnidades } from "../../utils/familiasReparacion";
 
 // Una tarjeta por tipo de equipo que se repara en la base San Pablo, dentro de
 // una cosecha (/reparaciones/sanpablo/:cosecha). Las que todavía no están
@@ -39,17 +39,18 @@ const tarjetas = [
     icono: "bi bi-minecart-loaded",
   },
   // Los carros porta bines, porta bolsones y porta escaleras, juntos en
-  // Carros (28/10/2026, CarrosSanPablo).
+  // Carros (28/10/2026, CarrosSanPablo). "Carros y escaleras" desde el
+  // 09/12/2026: adentro también está Escaleras.
   {
     id: "carros",
-    titulo: "Carros",
+    titulo: "Carros y escaleras",
     bg: "linear-gradient(135deg, #312e81 0%, #4338ca 100%)",
     hoverBg: "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)",
     accentColor: "#818cf8",
     icono: "bi bi-truck-flatbed",
   },
-  // Escaleras se entra solo desde Carros › Carros porta escaleras
-  // (28/10/2026): su tarjeta se borró.
+  // Escaleras se entra desde Carros y escaleras › Carros porta escaleras /
+  // Escaleras (09/12/2026).
   {
     id: "pulverizadoras",
     titulo: "Pulverizadoras",
@@ -70,6 +71,8 @@ function ReparacionesSanPablo() {
   const [avanceManitous, setAvanceManitous] = useState(null);
   // El de las tolvas (31/10/2026), igual: el promedio de todas.
   const [avanceTolvas, setAvanceTolvas] = useState(null);
+  // Y el de los colectivos (09/12/2026).
+  const [avanceColectivos, setAvanceColectivos] = useState(null);
   // La fecha límite de las Manitou (28/10/2026), la que se carga adentro, en
   // dd/mm/aaaa; "" si no se cargó.
   const [fechaLimite, setFechaLimite] = useState("");
@@ -82,6 +85,9 @@ function ReparacionesSanPablo() {
     traerUnidades(FAMILIA_TOLVA)
       .then((unidades) => traerAvancesManitou(nro, FAMILIA_TOLVA, unidades.map((u) => u.id)))
       .then((a) => setAvanceTolvas(avanceTotalManitous(a)));
+    traerUnidades(FAMILIA_COLECTIVO)
+      .then((unidades) => traerAvancesManitou(nro, FAMILIA_COLECTIVO, unidades.map((u) => u.id)))
+      .then((a) => setAvanceColectivos(avanceTotalManitous(a)));
     api
       .get(`/ingresos-sanpablo/fecha-limite-manitou?cosecha=${nro}`)
       .then((r) => setFechaLimite(r.fecha ? r.fecha.slice(0, 10).split("-").reverse().join("/") : ""))
@@ -129,7 +135,7 @@ function ReparacionesSanPablo() {
         >
           {tarjetas.map((t) => {
             const isHovered = hoveredCard === t.id;
-            const avance = { manitous: avanceManitous, tolvas: avanceTolvas }[t.id] ?? null;
+            const avance = { manitous: avanceManitous, tolvas: avanceTolvas, colectivos: avanceColectivos }[t.id] ?? null;
             const ruta = `/reparaciones/sanpablo/${cosecha}/${t.ruta ?? t.id}`;
             return (
               <div
@@ -201,7 +207,7 @@ function ReparacionesSanPablo() {
                     Fecha límite: {fechas[t.id]}
                   </div>
                 )}
-                {/* Manitous y Tolvas: el avance de la reparación al pie de la
+                {/* Manitous, Tolvas y Colectivos: el avance de la reparación al pie de la
                     tarjeta (en las de cada unidad va arriba). */}
                 {avance !== null && (
                   <div

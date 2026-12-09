@@ -105,7 +105,7 @@ const REGLAS = [
   // ── Reparaciones San Pablo ──
   // La planilla de Reunión (03/12/2026): el permiso del botón que la abre.
   [/^\/reparaciones\/sanpablo\/\d+\/reunion/, "tablero.reunion"],
-  [/^\/reparaciones\/sanpablo\/\d+\/(manitous|tolvas|carros|escaleras)/, "sanpablo.ingresos"],
+  [/^\/reparaciones\/sanpablo\/\d+\/(manitous|tolvas|colectivos|carros|escaleras)/, "sanpablo.ingresos"],
 
   // ── Reunión ──
   // Pendientes solo se llega desde el botón de Reunión, así que pide su permiso.

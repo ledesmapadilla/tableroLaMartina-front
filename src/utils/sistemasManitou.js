@@ -31,6 +31,18 @@ export const SISTEMAS_TOLVA = [
   { id: "pintura", titulo: "Pintura", icono: "bi bi-paint-bucket" },
 ];
 
+// Las de los colectivos (20/11/2026; con tablas desde el 09/12/2026): las del
+// checklist de mantenimiento (Electricidad y Carrocería separadas desde el
+// 09/12/2026). Igual que en el back (catalogos/tolvas.js).
+export const SISTEMAS_COLECTIVO = [
+  { id: "motor", titulo: "Motor", icono: "bi bi-gear-wide-connected" },
+  { id: "frenos", titulo: "Frenos", icono: "bi bi-disc-fill" },
+  { id: "tren-delantero-trasero", titulo: "Tren delantero y trasero", icono: "bi bi-arrows-vertical" },
+  { id: "transmision", titulo: "Transmisión", icono: "bi bi-gear-fill" },
+  { id: "electricidad", titulo: "Electricidad", icono: "bi bi-lightning-charge-fill" },
+  { id: "carroceria", titulo: "Carrocería", icono: "bi bi-bus-front" },
+];
+
 // Las Manitous (09/10/2026). General es la plantilla: los ítems y los
 // repuestos se cargan ahí y el back los copia a cada unidad, donde se
 // trabaja. El número de la unidad es también su C.C. Igual que en el back

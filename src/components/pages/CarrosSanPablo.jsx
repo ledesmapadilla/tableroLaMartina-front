@@ -8,10 +8,11 @@ import { CARROS_REPARACION } from "../../utils/carrosReparacion";
 import NavbarSanPablo from "../shared/NavbarSanPablo";
 import TarjetasSanPablo from "../shared/TarjetasSanPablo";
 
-// Los tres carros juntos (28/10/2026), desde la tarjeta Carros de
-// ReparacionesSanPablo. Porta escaleras va a la página de Escaleras (los
-// carros se manejan desde ahí, 06/10/2026); porta bines y porta bolsones, a
-// la de sus tarjetas por carro (29/10/2026). Las tres muestran su fecha límite.
+// Los tres carros juntos (28/10/2026), desde la tarjeta Carros y escaleras de
+// ReparacionesSanPablo. Porta bines y porta bolsones van a la de sus tarjetas
+// por carro (29/10/2026). La tercera, "Carros porta escaleras / Escaleras"
+// (09/12/2026), va a la página de Escaleras, con los carros porta escaleras
+// adentro (06/10/2026). Las tres muestran su fecha límite.
 const tarjetas = [
   {
     id: "carros-porta-bines",
@@ -31,7 +32,7 @@ const tarjetas = [
   },
   {
     id: "escaleras",
-    titulo: "Carros porta escaleras",
+    titulo: "Carros porta escaleras / Escaleras",
     bg: "linear-gradient(135deg, #365314 0%, #4d7c0f 100%)",
     hoverBg: "linear-gradient(135deg, #1a2e05 0%, #365314 100%)",
     accentColor: "#a3e635",
@@ -90,7 +91,7 @@ function CarrosSanPablo() {
       }}
     >
       <NavbarSanPablo
-        titulo={`Cosecha ${cosecha} · Carros`}
+        titulo={`Cosecha ${cosecha} · Carros y escaleras`}
         icono={<i className="bi bi-truck-flatbed"></i>}
         volverA={`/reparaciones/sanpablo/${cosecha}`}
       />

@@ -94,7 +94,7 @@ const ReunionSanPablo = lazy(() => import("./components/pages/ReunionSanPablo"))
 const ReparacionCarros = lazy(() => import("./components/pages/ReparacionCarros"));
 const ReparacionCarrosGeneral = lazy(() => import("./components/pages/ReparacionCarrosGeneral"));
 import { CARROS_REPARACION } from "./utils/carrosReparacion";
-import { FAMILIA_TOLVA } from "./utils/familiasReparacion";
+import { FAMILIA_COLECTIVO, FAMILIA_TOLVA } from "./utils/familiasReparacion";
 const ManitouGeneralSanPablo = lazy(() => import("./components/pages/ManitouGeneralSanPablo"));
 const ChequeosManitou = lazy(() => import("./components/pages/ChequeosManitou"));
 const PresupuestoManitous = lazy(() => import("./components/pages/PresupuestoManitous"));
@@ -594,6 +594,23 @@ function LayoutDesktop() {
               <Route
                 path="/reparaciones/sanpablo/:cosecha/tolvas/reparacion/:unidad/:sistema/:fila"
                 element={<RutaCosecha><RepuestosChequeoManitou familia={FAMILIA_TOLVA} /></RutaCosecha>}
+              />
+              {/* Colectivos (09/12/2026): lo mismo que las tolvas. */}
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/colectivos/general/presupuesto"
+                element={<RutaCosecha><PresupuestoManitous familia={FAMILIA_COLECTIVO} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/colectivos/:unidad"
+                element={<RutaCosecha><ManitouGeneralSanPablo familia={FAMILIA_COLECTIVO} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/colectivos/:unidad/:sistema"
+                element={<RutaCosecha><ChequeosManitou familia={FAMILIA_COLECTIVO} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/colectivos/:unidad/:sistema/:fila"
+                element={<RutaCosecha><RepuestosChequeoManitou familia={FAMILIA_COLECTIVO} /></RutaCosecha>}
               />
               {/* Carros porta escaleras / Escaleras: los carros se manejan desde acá
                   (06/10/2026); /carros-porta-escaleras cae en el 404. */}

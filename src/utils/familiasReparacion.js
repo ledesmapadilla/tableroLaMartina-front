@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
-import { SISTEMAS_MANITOU, SISTEMAS_TOLVA, seccionManitou, unidadManitouValida, UNIDADES_MANITOU } from "./sistemasManitou";
+import { SISTEMAS_COLECTIVO, SISTEMAS_MANITOU, SISTEMAS_TOLVA, seccionManitou, unidadManitouValida, UNIDADES_MANITOU } from "./sistemasManitou";
 
 /**
  * Lo que cambia entre las máquinas que se reparan con plantilla (31/10/2026).
@@ -16,6 +16,8 @@ import { SISTEMAS_MANITOU, SISTEMAS_TOLVA, seccionManitou, unidadManitouValida, 
  *             al alto de la pantalla para que entre sin scroll.
  *  - consulta lo que se suma a las direcciones de pesos, fechas y gasto real.
  *  - icono    el de Bootstrap; sin él, el tractor.
+ *  - nuevaFila en General, las tarjetas que arrancan otra fila (índices de
+ *             `sistemas`); con ella, el Presupuesto también va en la suya.
  *
  * Las tolvas salen del padrón de CC y se les puede cambiar el código: en la
  * dirección y en la sección van por el id del CC. Igual que en el back
@@ -54,6 +56,27 @@ export const FAMILIA_TOLVA = {
   color: "#92400e",
   gradiente: "linear-gradient(135deg, #78350f 0%, #92400e 100%)",
   sombra: "0 6px 16px rgba(146, 64, 14, 0.35)",
+};
+
+// Los colectivos (09/12/2026), igual que las tolvas: del padrón, por id del
+// CC. General de a 4 por fila, en dos filas (3 y 3) y el Presupuesto solo abajo.
+export const FAMILIA_COLECTIVO = {
+  id: "colectivo",
+  nombre: "Colectivo",
+  plural: "Colectivos",
+  general: "Colectivos General",
+  ruta: "colectivos",
+  seccion: (unidad) => (unidad === "general" ? "colectivos-general" : `colectivo-${unidad}`),
+  sistemas: SISTEMAS_COLECTIVO,
+  porFila: 4,
+  nuevaFila: [3],
+  consulta: "&familia=colectivos",
+  extra: { familia: "colectivos" },
+  equipo: "Colectivo",
+  icono: "bi bi-bus-front-fill",
+  color: "#991b1b",
+  gradiente: "linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)",
+  sombra: "0 6px 16px rgba(153, 27, 27, 0.35)",
 };
 
 // Las unidades de la familia, con el C.C. de cada una: { id, cc }.

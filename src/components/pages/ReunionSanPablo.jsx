@@ -5,13 +5,14 @@ import Swal from "sweetalert2";
 import { api } from "../../services/api";
 import { usePermisos } from "../../context/permisos";
 import NavbarSanPablo from "../shared/NavbarSanPablo";
-import { SISTEMAS_MANITOU, SISTEMAS_TOLVA } from "../../utils/sistemasManitou";
-import { FAMILIA_MANITOU, FAMILIA_TOLVA } from "../../utils/familiasReparacion";
+import { SISTEMAS_COLECTIVO, SISTEMAS_MANITOU, SISTEMAS_TOLVA } from "../../utils/sistemasManitou";
+import { FAMILIA_COLECTIVO, FAMILIA_MANITOU, FAMILIA_TOLVA } from "../../utils/familiasReparacion";
 import { agregarHoja, descargar, nuevoWorkbook } from "../../helpers/excel";
 
 /**
  * La planilla del botón de Reunión de Reparaciones San Pablo (03/12/2026):
- * el estado de las reparaciones de una cosecha, en tres solapas.
+ * el estado de las reparaciones de una cosecha, en cuatro solapas (con
+ * Colectivos desde el 09/12/2026, igual que Tolvas).
  *  - Manitous y Tolvas: los equipos marcados "En reparación", todos en una
  *    tabla, con sus tareas sin completar: la parte del equipo (Motor, Tren
  *    delantero…), la tarea, su descripción y el avance. La tarea, el avance y
@@ -40,6 +41,7 @@ const agrupa = { ...td, fontWeight: 700, color: "#1b4332", backgroundColor: "#ff
 const PARTES = {
   manitou: new Map(SISTEMAS_MANITOU.map((s) => [s.id, s.titulo])),
   tolva: new Map(SISTEMAS_TOLVA.map((s) => [s.id, s.titulo])),
+  colectivo: new Map(SISTEMAS_COLECTIVO.map((s) => [s.id, s.titulo])),
 };
 const nombreParte = (familia, sistema) => PARTES[familia]?.get(sistema) || sistema;
 const pct = (v) => `${Math.round(v * 10) / 10}%`.replace(".", ",");
@@ -48,6 +50,8 @@ const TAREA_CARRO = "Estado general";
 const SOLAPAS = [
   { id: "manitou", titulo: "Manitous", icono: FAMILIA_MANITOU.icono || "bi bi-truck-front-fill", color: FAMILIA_MANITOU.color },
   { id: "tolva", titulo: "Tolvas", icono: FAMILIA_TOLVA.icono, color: FAMILIA_TOLVA.color },
+  // Los colectivos (09/12/2026), como las tolvas.
+  { id: "colectivo", titulo: "Colectivos", icono: FAMILIA_COLECTIVO.icono, color: FAMILIA_COLECTIVO.color },
   { id: "carros", titulo: "Carros", icono: "bi bi-truck-flatbed", color: "#15803d" },
 ];
 
@@ -305,7 +309,7 @@ function ReunionSanPablo() {
         </thead>
         <tbody>
           {!lista.length
-            ? vacio(`No hay ${id === "manitou" ? "Manitous" : "tolvas"} marcadas “En reparación” en esta cosecha.`, 6)
+            ? vacio(id === "colectivo" ? "No hay colectivos marcados “En reparación” en esta cosecha." : `No hay ${id === "manitou" ? "Manitous" : "tolvas"} marcadas “En reparación” en esta cosecha.`, 6)
             : lista.map((e) => {
                 if (!e.tareas.length)
                   return (
@@ -429,7 +433,7 @@ function ReunionSanPablo() {
               Estado de las reparaciones
             </div>
             <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-              Manitous y tolvas en reparación con sus tareas sin completar, y el estado general de los carros
+              Manitous, tolvas y colectivos en reparación con sus tareas sin completar, y el estado general de los carros
             </div>
           </div>
           <Button
@@ -438,7 +442,7 @@ function ReunionSanPablo() {
             disabled={cargando || !!error}
             className="ms-auto rounded-3 px-3 d-flex align-items-center gap-2"
             style={{ backgroundColor: "#15803d", borderColor: "#15803d", fontSize: "0.78rem", height: "30px", fontWeight: 600 }}
-            title="Exportar a Excel: Manitous, Tolvas y Carros, una solapa cada una"
+            title="Exportar a Excel: Manitous, Tolvas, Colectivos y Carros, una solapa cada una"
           >
             <i className="bi bi-file-earmark-excel-fill"></i>
             <span>Excel</span>
