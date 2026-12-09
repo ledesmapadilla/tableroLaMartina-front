@@ -1808,6 +1808,7 @@ export default function IngresosEscaleras({ icono }) {
             <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
               <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
                 <tr>
+                  <th style={thCentro}>#</th>
                   <th style={thCentro}>Carro</th>
                   <th style={th}>Descripción</th>
                   <th style={thCentro}>Construido</th>
@@ -1819,13 +1820,13 @@ export default function IngresosEscaleras({ icono }) {
               <tbody>
                 {listaCarros.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center text-muted py-4" style={td}>
+                    <td colSpan={7} className="text-center text-muted py-4" style={td}>
                       Todavía no hay carros porta escaleras
                     </td>
                   </tr>
                 ) : (
                   <>
-                    {listaCarros.map((c) => {
+                    {listaCarros.map((c, n) => {
                       const delCarro = ingresos.filter((i) => i.cc?._id === c._id);
                       const nuevo = delCarro.find((i) => i.carroNuevo);
                       const entrada = delCarro.find((i) => !sale(i) && !i.nuevas);
@@ -1837,6 +1838,7 @@ export default function IngresosEscaleras({ icono }) {
                           : { texto: "Sin entrar", fondo: "#f1f5f9", color: "#64748b" };
                       return (
                         <tr key={c._id}>
+                          <td style={{ ...tdCentro, color: "#64748b" }}>{n + 1}</td>
                           <td style={{ ...tdCentro, fontWeight: 700 }}>{c.cc}</td>
                           <td style={td}>{c.descripcion || <Raya />}</td>
                           <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>
@@ -1879,7 +1881,7 @@ export default function IngresosEscaleras({ icono }) {
                       );
                     })}
                     <tr className="fila-total">
-                      <td style={{ ...tdCentro, fontWeight: 700, color: COLOR }}>TOTAL</td>
+                      <td colSpan={2} style={{ ...tdCentro, fontWeight: 700, color: COLOR }}>TOTAL</td>
                       <td colSpan={5} style={{ ...td, fontWeight: 700, color: VERDE }}>
                         {listaCarros.length} {listaCarros.length === 1 ? "carro" : "carros"}
                       </td>
