@@ -10,8 +10,18 @@ import { calcularMesComparativa } from "../../../utils/mesComparativa";
  * hace en el navegador, de a cuatro meses a la vez. `alAvanzar(hechos, total)`
  * va diciendo cuánto falta. Lo del año en curso queda guardado para mostrarlo
  * al instante al volver al dashboard.
+ *
+ * `cancelado()` (11/12/2026): al salir del dashboard o cambiar de año deja de
+ * arrancar meses nuevos. Antes el cálculo seguía por detrás (~170 pedidos) y
+ * todo lo demás de la página hacía fila detrás de él. Lo calculado de cada año
+ * se reusa durante REUSAR_MS: volver al dashboard en ese rato no recalcula.
  */
-export async function cargarResumenContable(anio = new Date().getFullYear(), alAvanzar = () => {}) {
+const REUSAR_MS = 10 * 60 * 1000;
+const guardados = new Map(); // año → { resultado, cuando }
+
+export async function cargarResumenContable(anio = new Date().getFullYear(), alAvanzar = () => {}, cancelado = () => false) {
+  const guardado = guardados.get(anio);
+  if (guardado && Date.now() - guardado.cuando < REUSAR_MS) return guardado.resultado;
   try {
     const [estados, lista, alquileres, gasoil, ...variables] = await Promise.all([
       Promise.all(Array.from({ length: 12 }, (_, i) => api.get(`/contable/estado/${anio}/${i + 1}`).catch(() => null))),
@@ -29,7 +39,7 @@ export async function cargarResumenContable(anio = new Date().getFullYear(), alA
     alAvanzar(0, trabajos.length);
     const pendientes = [...trabajos];
     const trabajar = async () => {
-      while (pendientes.length) {
+      while (pendientes.length && !cancelado()) {
         const { campo, c, mes } = pendientes.shift();
         const filas = await calcularMesComparativa({
           tipo: "costos",
@@ -50,6 +60,8 @@ export async function cargarResumenContable(anio = new Date().getFullYear(), alA
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, trabajos.length) }, trabajar));
+    // Cortado a medias: no sirve ni se guarda.
+    if (cancelado()) return null;
 
     const resultado = { anio, meses: meses.length };
     CAMPOS_COMPARATIVA.forEach((campo, c) => {
@@ -60,6 +72,7 @@ export async function cargarResumenContable(anio = new Date().getFullYear(), alA
       }));
     });
     if (anio === new Date().getFullYear()) ultimoResumenContable = resultado;
+    guardados.set(anio, { resultado, cuando: Date.now() });
     return resultado;
   } catch {
     return anio === new Date().getFullYear() ? ultimoResumenContable : null;

@@ -1237,9 +1237,13 @@ export default function Dashboard() {
     let vigente = true;
     cargarResumenCompras(anio).then((d) => vigente && d && setCompras(d));
     cargarResumenProduccion(anio).then((d) => vigente && setProduccion(d || { anio, berdina: [], sanPablo: [] }));
-    // Lo guardado del año en curso se ve al instante y se recalcula por detrás.
-    cargarResumenContable(anio, (hechos, total) =>
-      setContable((prev) => (vigente && !prev?.berdina ? { anio, avance: { hechos, total } } : prev))
+    // Lo guardado del año en curso se ve al instante; se recalcula por detrás
+    // solo si tiene más de 10 minutos (ver resumenContable.js).
+    // Se corta al salir del dashboard o cambiar de año (11/12/2026).
+    cargarResumenContable(
+      anio,
+      (hechos, total) => setContable((prev) => (vigente && !prev?.berdina ? { anio, avance: { hechos, total } } : prev)),
+      () => !vigente
     ).then((d) => vigente && setContable(d || { anio, meses: 0, berdina: [], sanPablo: [] }));
     // Un año sin datos vuelve vacío: el gráfico dice que no hay services.
     cargarMensualMantenimiento(anio).then((d) => vigente && setMensual(d || {}));
