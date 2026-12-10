@@ -6,6 +6,7 @@ import { api } from '../../services/api'
 import { BORDO, BORDO_SUAVE, campo, th, thCentro, td, tdCentro } from './formato'
 import { Raya, BotonAccion } from './estilos'
 import SelectBuscador from '../shared/SelectBuscador'
+import ModalServiceEquipo from './ModalServiceEquipo'
 
 const URGENCIAS     = ['Baja', 'Media', 'Alta', 'Crítica']
 const GRUPOS_SIN_CC = ['Herreria', 'Gomeria', 'Stock', 'Otros']
@@ -37,12 +38,20 @@ const ITEM_INIT = { nombre_repuesto: '', cant: '', unidad: '', descripcion: '', 
 
 // El verde del pedido de servicio (29/10/2026).
 const VERDE_SERVICIO = '#16a34a'
+// El turquesa de Repuestos, para el service de un equipo (10/12/2026).
+const TURQUESA_SERVICE = '#0e7490'
+// Con un service ya cargado, el círculo muestra un + en lugar del tilde:
+// tocarlo suma otro.
+const SIGNO_MAS = "url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='3' d='M10 5v10M5 10h10'/%3e%3c/svg%3e\")"
 
 export default function SanPabloNuevoPedido() {
   const navigate = useNavigate()
-  const [fecha, setFecha] = useState(hoyLocal())
-  // El título del pedido (28/10/2026), opcional: en un pedido de varios ítems
-  // es lo que se ve en la fila del pedido en lugar de "Varios".
+  // La fecha es la de hoy y no se cambia (10/12/2026): la pone el servidor
+  // al guardar. Acá solo se muestra.
+  const fecha = hoyLocal()
+  // El título del pedido (28/10/2026): en un pedido de varios ítems es lo que
+  // se ve en la fila del pedido en lugar de "Varios". Obligatorio desde el
+  // 10/12/2026.
   const [titulo, setTitulo] = useState('')
   const [servicio, setServicio] = useState(false)
   // Mientras se guarda, el botón lo dice y no se puede volver a tocar
@@ -54,6 +63,39 @@ export default function SanPabloNuevoPedido() {
   const [centrosCosto, setCentrosCosto] = useState([])
   const [ccSearch, setCcSearch] = useState('')
   const [showCcDrop, setShowCcDrop] = useState(false)
+  // Service equipo (10/12/2026): el modal arma un ítem por filtro del C.C.
+  // El círculo queda tildado mientras haya ítems que salieron de ahí, y
+  // entonces dice "Otro service". Un pedido con service equipo lleva solo
+  // services: no se mezcla con ítems cargados a mano.
+  const [verService, setVerService] = useState(false)
+  const hayServiceEquipo = items.some((i) => i._serviceEquipo)
+  const hayItemsComunes = items.some((i) => !i._serviceEquipo)
+  // El formulario de ítems queda solo para editar los que ya están.
+  const soloServices = hayServiceEquipo && !editingId
+  // El título de un pedido de service se pone solo, según los grupos de sus
+  // ítems: "Service tractores", "Service colectivos" o "Service colectivos y
+  // tractores".
+  const tituloService = (() => {
+    if (!hayServiceEquipo) return ''
+    const tipos = [
+      items.some((i) => i.grupo === 'Colectivos') && 'colectivos',
+      items.some((i) => i.grupo === 'Tractores') && 'tractores',
+    ].filter(Boolean)
+    return tipos.length ? `Service ${tipos.join(' y ')}` : 'Service'
+  })()
+  const tituloFinal = hayServiceEquipo ? tituloService : titulo.trim()
+
+  const abrirService = () => {
+    if (hayItemsComunes) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'El pedido ya tiene ítems',
+        text: 'Un pedido de service equipo lleva solo services. Quitá los ítems cargados o hacé el service en otro pedido.',
+      })
+      return
+    }
+    setVerService(true)
+  }
 
   useEffect(() => {
     api.get('/centros-costo').then(setCentrosCosto).catch(() => {})
@@ -128,6 +170,7 @@ export default function SanPabloNuevoPedido() {
       Swal.fire({ icon: 'warning', title: 'Falta el grupo', text: 'Elegí el grupo del ítem.' })
       return
     }
+    if (soloServices) return
     if (editingId) {
       setItems(items.map(i => i._tmpId === editingId ? { ...itemForm, _tmpId: editingId } : i))
       setEditingId(null)
@@ -158,9 +201,8 @@ export default function SanPabloNuevoPedido() {
       Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Agregá al menos un ítem antes de guardar.' })
       return
     }
-    // El calendario no deja elegir fechas futuras, pero escrita a mano sí entra.
-    if (!fecha || fecha > hoyLocal()) {
-      Swal.fire({ icon: 'warning', title: 'Fecha inválida', text: 'La fecha del pedido no puede ser posterior a hoy.' })
+    if (items.length > 1 && !tituloFinal) {
+      Swal.fire({ icon: 'warning', title: 'Falta el título', text: 'Un pedido con más de un ítem necesita un título.' })
       return
     }
     if (guardando) return
@@ -173,6 +215,7 @@ export default function SanPabloNuevoPedido() {
         const { cant } = item
         const rest = { ...item }
         delete rest._tmpId
+        delete rest._serviceEquipo
         delete rest.cant
         return {
           ...rest,
@@ -180,7 +223,7 @@ export default function SanPabloNuevoPedido() {
           ...(solicita ? { solicita } : {}),
         }
       })
-      await api.post('/sanpablo/pedidos', { fecha, titulo: items.length > 1 ? titulo.trim() : '', servicio, items: itemsLimpios })
+      await api.post('/sanpablo/pedidos', { titulo: hayServiceEquipo || items.length > 1 ? tituloFinal : '', servicio, items: itemsLimpios })
       Swal.fire({ icon: 'success', title: 'Pedido guardado', timer: 1500, showConfirmButton: false })
       navigate('/compras/sanpablo/pedidos')
     } catch (err) {
@@ -231,7 +274,7 @@ export default function SanPabloNuevoPedido() {
           )}
           {/* Pedido de servicio (29/10/2026): el número lleva una S al final. */}
           {/* Un círculo que se tilda y se destilda (no un radio, que no se saca). */}
-          <Form.Check id="pedido-servicio" className="d-flex align-items-center mb-0 ps-0 me-4" style={{ minHeight: 0, gap: '10px', marginLeft: '3rem' }}>
+          <Form.Check id="pedido-servicio" className="d-flex align-items-center mb-0 ps-0" style={{ minHeight: 0, gap: '10px', marginLeft: '3rem', marginRight: '2.5rem' }}>
             <Form.Check.Input
               type="checkbox"
               checked={servicio}
@@ -251,20 +294,50 @@ export default function SanPabloNuevoPedido() {
               Servicio
             </Form.Check.Label>
           </Form.Check>
+          {/* Service equipo: tocarlo abre el modal; se puede volver a tocar
+              para sumar el service de otro equipo. */}
+          <Form.Check id="pedido-service-equipo" className="d-flex align-items-center mb-0 ps-0 me-4" style={{ minHeight: 0, gap: '10px' }}>
+            <Form.Check.Input
+              type="checkbox"
+              checked={hayServiceEquipo}
+              onChange={abrirService}
+              className="m-0"
+              style={{
+                borderRadius: '50%',
+                width: '1.1rem',
+                height: '1.1rem',
+                cursor: 'pointer',
+                borderColor: TURQUESA_SERVICE,
+                backgroundColor: hayServiceEquipo ? TURQUESA_SERVICE : '#fff',
+                ...(hayServiceEquipo ? { backgroundImage: SIGNO_MAS } : {}),
+                boxShadow: 'none',
+              }}
+            />
+            <Form.Check.Label className="fw-bold" style={{ color: TURQUESA_SERVICE, fontSize: '0.82rem', cursor: 'pointer' }}>
+              {hayServiceEquipo ? 'Otro service' : 'Service equipo'}
+            </Form.Check.Label>
+          </Form.Check>
           {/* Solo con más de un ítem: un pedido de uno ya se llama como su repuesto. */}
-          {items.length > 1 && (
+          {/* En un pedido de service se pone solo y no se escribe. */}
+          {(items.length > 1 || hayServiceEquipo) && (
           <div className="d-flex align-items-center gap-2 ms-auto">
             <span className="fw-bold" style={{ color: BORDO, fontSize: '0.82rem' }}>
-              Título
+              Título <span className="text-danger">*</span>
             </span>
             <Form.Control
               size="sm"
-              value={titulo}
+              value={hayServiceEquipo ? tituloService : titulo}
               onChange={(e) => setTitulo(e.target.value)}
+              readOnly={hayServiceEquipo}
               maxLength={80}
               className="rounded-3"
-              style={{ width: '300px', fontSize: '0.82rem', height: '32px' }}
-              title="Opcional: el nombre del pedido cuando tiene varios ítems"
+              style={{
+                width: '300px',
+                fontSize: '0.82rem',
+                height: '32px',
+                ...(hayServiceEquipo ? { backgroundColor: '#f1f5f9', cursor: 'default', fontWeight: 600 } : {}),
+              }}
+              title={hayServiceEquipo ? 'Automático: sale de los grupos del service' : 'Obligatorio: el nombre del pedido cuando tiene varios ítems'}
             />
           </div>
           )}
@@ -287,15 +360,13 @@ export default function SanPabloNuevoPedido() {
               <span className="fw-bold" style={{ fontSize: '0.78rem', opacity: 0.85 }}>
                 Fecha
               </span>
-              <Form.Control
-                type="date"
-                size="sm"
-                value={fecha}
-                max={hoyLocal()}
-                onChange={(e) => setFecha(e.target.value)}
-                className="rounded-3"
-                style={{ width: '150px', fontSize: '0.82rem', height: '32px' }}
-              />
+              <span
+                className="rounded-3 px-2 d-inline-flex align-items-center"
+                style={{ fontSize: '0.82rem', height: '32px', backgroundColor: 'rgba(255,255,255,0.15)', fontWeight: 600 }}
+                title="La fecha del pedido es la de hoy y no se puede cambiar"
+              >
+                {fecha.split('-').reverse().join('/')}
+              </span>
             </div>
           </div>
 
@@ -464,16 +535,24 @@ export default function SanPabloNuevoPedido() {
                 </Col>
               </Row>
 
-              <div className="d-flex gap-2 mt-3">
+              <div className="d-flex align-items-center gap-2 mt-3">
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={soloServices}
                   className="rounded-3 px-3 py-1 shadow-sm d-flex align-items-center gap-1"
                   style={{ backgroundColor: colorTarjeta, borderColor: colorTarjeta, fontSize: '0.84rem', fontWeight: 600 }}
                 >
                   <i className={`bi ${editingId ? 'bi-check-lg' : 'bi-plus-lg'}`}></i>
                   <span>{editingId ? 'Actualizar ítem' : 'Agregar ítem'}</span>
                 </Button>
+
+                {soloServices && (
+                  <span className="small" style={{ color: TURQUESA_SERVICE }}>
+                    <i className="bi bi-info-circle me-1"></i>
+                    Pedido de service: para sumar otro equipo, tocá «Otro service».
+                  </span>
+                )}
 
                 {editingId && (
                   <Button
@@ -577,6 +656,13 @@ export default function SanPabloNuevoPedido() {
           </Button>
         </div>
       </Container>
+
+      <ModalServiceEquipo
+        show={verService}
+        onHide={() => setVerService(false)}
+        onAgregar={(nuevos) => setItems((prev) => [...prev, ...nuevos])}
+        centrosCosto={centrosCosto}
+      />
     </div>
   )
 }

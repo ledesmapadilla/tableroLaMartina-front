@@ -51,6 +51,7 @@ export const CATALOGO = [
   { seccion: "Tractores", clave: "tractores.planilla", label: "Reparaciones › Planilla general", hoy: PERMISOS.mantenimiento },
 
   { seccion: "Colectivos", clave: "colectivos.preventivo", label: "Preventivo", hoy: PERMISOS.mantenimiento },
+  { seccion: "Colectivos", clave: "colectivos.repuestos", label: "Repuestos (filtros)", hoy: PERMISOS.mantenimiento },
   { seccion: "Colectivos", clave: "colectivos.reparaciones", label: "Reparaciones", hoy: PERMISOS.mantenimiento },
 
   { seccion: "Visitas", clave: "mantenimiento.visitas", label: "Visitas", hoy: PERMISOS.mantenimiento },

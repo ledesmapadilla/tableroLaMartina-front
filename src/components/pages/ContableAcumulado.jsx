@@ -3,9 +3,8 @@ import { useParams } from "react-router-dom";
 import { Button, Container, Spinner, Table } from "react-bootstrap";
 import Swal from "sweetalert2";
 import { api } from "../../services/api";
-import { CAMPOS_COMPARATIVA, MESES, TIPOS_COMPARATIVA, claveTarea } from "../../utils/contable";
-import { calcularAjustes, calcularCertificado } from "../../utils/certificado";
-import { calcularComparativa, partesDeComparativa } from "../../utils/calculoComparativa";
+import { CAMPOS_COMPARATIVA, MESES, TIPOS_COMPARATIVA } from "../../utils/contable";
+import { calcularMesComparativa } from "../../utils/mesComparativa";
 import Error404 from "./Error404";
 import { exportarPlanilla } from "../../helpers/excel";
 
@@ -31,48 +30,9 @@ const pesos = (n) =>
     : n.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0, minimumFractionDigits: 0 });
 const colorDif = (v) => (v > 0.005 ? "#15803d" : v < -0.005 ? "#dc2626" : undefined);
 
-/** Todo lo de un mes, como lo trae la comparativa, y su cálculo. */
-async function calcularMes({ tipo, campo, anio, mes, tareas, alquileres, variables }) {
-  const q = `establecimiento=${campo.id}`;
-  const [datos, eq, periodo, cambios, descuentos] = await Promise.all([
-    api.get(`/contable/filas/${anio}/${mes}`),
-    api.get(`/contable/equivalencias?anio=${anio}&mes=${mes}&liviano=1`),
-    api.get(`/periodos/${anio}/${mes}?${q}`),
-    api.get(`/cambios/${anio}/${mes}?${q}`).catch(() => []),
-    api.get(`/descuentos/${anio}/${mes}?${q}`).catch(() => []),
-  ]);
-  const desde = (periodo?.desde || "").slice(0, 10);
-  const hasta = (periodo?.hasta || "").slice(0, 10);
-  const base = {
-    desde,
-    hasta,
-    variables,
-    ajustes: calcularAjustes(Array.isArray(cambios) ? cambios : []),
-    excluidos: new Set((Array.isArray(descuentos) ? descuentos : []).filter((d) => d.excluido).map((d) => d.persona)),
-  };
-  // Los partes con las fechas de la certificación, igual que la comparativa.
-  const claveMes = `${anio}-${String(mes).padStart(2, "0")}`;
-  const partes = await api.get(`/partes?desde=${desde}&hasta=${hasta}&periodo=${claveMes}&resumen=1&${q}`);
-  const deVerdad = partesDeComparativa(partes);
-  const { filas: filasCert } = calcularCertificado(deVerdad, variables, base.ajustes, campo.id);
-  return calcularComparativa({
-    tipo,
-    campo,
-    anio,
-    mes,
-    filas: Array.isArray(datos?.filas) ? datos.filas : [],
-    equivalencias: Array.isArray(eq?.equivalencias) ? eq.equivalencias : [],
-    costosEq: Array.isArray(eq?.costos) ? eq.costos : [],
-    tareas,
-    alquileres,
-    multiplicadores: new Map(
-      (Array.isArray(eq?.multiplicadores) ? eq.multiplicadores : []).map((m) => [claveTarea(m.nombre), m.factor])
-    ),
-    lm: { filas: filasCert, excluidos: base.excluidos },
-    base,
-    rango: { desde, hasta },
-  }).gruposComp;
-}
+// El cálculo de cada mes está en utils/mesComparativa.js (10/12/2026: lo usa
+// también el Dashboard).
+const calcularMes = (args) => calcularMesComparativa(args);
 
 function ContableAcumulado({ tipo = "cantidad" }) {
   const { titulo: nombre, colores: col } = TIPOS_COMPARATIVA[tipo] || TIPOS_COMPARATIVA.cantidad;

@@ -80,6 +80,7 @@ const ProduccionInformeTareasPersonal = lazy(() => import("./components/pages/Pr
 const ProduccionCertificadoMes = lazy(() => import("./components/pages/ProduccionCertificadoMes"));
 const ProduccionJornalizados = lazy(() => import("./components/pages/ProduccionJornalizados"));
 const ProduccionReporteMensual = lazy(() => import("./components/pages/ProduccionReporteMensual"));
+const ProduccionHistorialActividad = lazy(() => import("./components/pages/ProduccionHistorialActividad"));
 const ProduccionVariables = lazy(() => import("./components/pages/ProduccionVariables"));
 const ProduccionVariablesMenu = lazy(() => import("./components/pages/ProduccionVariablesMenu"));
 const ProduccionLotes = lazy(() => import("./components/pages/ProduccionLotes"));
@@ -106,6 +107,8 @@ const Colectivo = lazy(() => import("./components/pages/Colectivo"));
 const ColectivosAltas = lazy(() => import("./components/pages/ColectivosAltas"));
 const ColectivosPreventivo = lazy(() => import("./components/pages/ColectivosPreventivo"));
 const ColectivosReparaciones = lazy(() => import("./components/pages/ColectivosReparaciones"));
+const ColectivosRepuestos = lazy(() => import("./components/pages/ColectivosRepuestos"));
+const ColectivosCotizador = lazy(() => import("./components/pages/ColectivosCotizador"));
 const CamionetasAltas = lazy(() => import("./components/pages/CamionetasAltas"));
 const CamionetasCheckList = lazy(() => import("./components/pages/CamionetasCheckList"));
 const ResumenCheckList = lazy(() => import("./components/pages/ResumenCheckList"));
@@ -503,6 +506,7 @@ function LayoutDesktop() {
               <Route path="/produccion/jornalizados/san-pablo" element={<ProduccionJornalizados establecimiento="san-pablo" />} />
               <Route path="/produccion/jornalizados/caspinchango/resumen" element={<ProduccionJornalizados establecimiento="caspinchango" resumen />} />
               <Route path="/produccion/jornalizados/san-pablo/resumen" element={<ProduccionJornalizados establecimiento="san-pablo" resumen />} />
+              <Route path="/produccion/historial/:campo" element={<ProduccionHistorialActividad />} />
               <Route path="/produccion/certificados" element={<ProduccionCertificados />} />
               <Route path="/produccion/certificados/:anio/:mes" element={<ProduccionCertificadoMenu />} />
               <Route path="/produccion/certificados/:anio/:mes/planilla" element={<ProduccionCertificadoMes />} />
@@ -666,6 +670,8 @@ function LayoutDesktop() {
               <Route path="/colectivo" element={<Colectivo />} />
               <Route path="/colectivo/preventivo" element={<ColectivosPreventivo />} />
               <Route path="/colectivo/reparaciones" element={<ColectivosReparaciones />} />
+              <Route path="/colectivo/repuestos" element={<ColectivosRepuestos />} />
+              <Route path="/colectivo/repuestos/cotizador" element={<ColectivosCotizador />} />
               <Route path="/colectivos/altas" element={<RutaProtegida><ColectivosAltas /></RutaProtegida>} />
               <Route path="/camionetas/services" element={<CamionetasServices />} />
               <Route path="/camionetas/services/kilometros" element={<ServicesKilometros />} />

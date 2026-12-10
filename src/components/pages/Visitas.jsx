@@ -1012,6 +1012,14 @@ function Visitas() {
           {/* Botones de Navegación */}
           <div className="d-flex align-items-center gap-2">
             <button
+              onClick={() => navigate(-1)}
+              className="btn btn-sm btn-outline-light d-flex align-items-center gap-1.5 rounded-3 px-3 py-1"
+              style={{ fontSize: "0.82rem" }}
+            >
+              <i className="bi bi-arrow-left"></i>
+              <span>Volver</span>
+            </button>
+            <button
               onClick={() => navigate("/")}
               className="btn btn-sm btn-light text-dark d-flex align-items-center gap-1 rounded-3 px-2.5 py-1"
               style={{ fontSize: "0.82rem" }}

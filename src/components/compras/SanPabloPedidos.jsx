@@ -204,7 +204,7 @@ export default function SanPabloPedidos() {
   }
 
   // El título de un pedido de varios ítems (28/10/2026): va en la fila del
-  // pedido, en lugar de "Varios" en Repuesto. Vacío lo saca.
+  // pedido, en lugar de "Varios" en Repuesto. Obligatorio desde el 10/12/2026.
   const ponerTitulo = async (fila) => {
     const { value, isConfirmed } = await Swal.fire({
       title: 'Título del pedido',
@@ -212,6 +212,7 @@ export default function SanPabloPedidos() {
       input: 'text',
       inputValue: fila.tituloPedido || '',
       inputAttributes: { maxlength: 80 },
+      inputValidator: (v) => (!v?.trim() ? 'El título es obligatorio' : undefined),
       width: '440px',
       showCancelButton: true,
       confirmButtonText: 'Guardar',

@@ -56,6 +56,8 @@ const REGLAS = [
   [/^\/produccion\/certificados\/\d+\/\d+\/reporte-mensual/, "produccion.certificacion"],
   // Jornalizados se abre desde la planilla, con su mismo permiso (02/11/2026).
   [/^\/produccion\/jornalizados/, "produccion.certificacion"],
+  // El historial de una actividad, desde el Dashboard (10/12/2026).
+  [/^\/produccion\/historial/, "produccion.certificacion"],
   // El resumen por personal se abre desde la planilla (botón Resumen): lo ve
   // el que carga, aunque no tenga el informe del mes (24/09/2026).
   [/^\/produccion\/certificados\/\d+\/\d+\/informes\/resumen/, "produccion.certificacion"],
@@ -100,6 +102,7 @@ const REGLAS = [
   [/^\/colectivos\/altas/, "altas.colectivos"],
   [/^\/colectivo\/preventivo/, "colectivos.preventivo"],
   [/^\/colectivo\/reparaciones/, "colectivos.reparaciones"],
+  [/^\/colectivo\/repuestos/, "colectivos.repuestos"],
   [/^\/colectivo/, GRUPO.colectivos],
 
   // ── Reparaciones San Pablo ──

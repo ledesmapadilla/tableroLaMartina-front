@@ -122,9 +122,11 @@ export let ultimoResumenMantenimiento = null;
  * flota el último día de cada mes del año (dashboard.controller.js). Vuelve
  * null si falla; lo último que trajo queda guardado como el resumen.
  */
-export async function cargarMensualMantenimiento() {
-  const anio = new Date().getFullYear();
+// Con la flecha del Dashboard (10/12/2026) se pide otro año: ese no se
+// guarda como "lo último", que es siempre el del año en curso.
+export async function cargarMensualMantenimiento(anio = new Date().getFullYear()) {
   const d = await pedir(`/api/dashboard/mantenimiento-mensual?anio=${anio}`, null);
+  if (anio !== new Date().getFullYear()) return d && !d.error ? d : null;
   if (d && !d.error) ultimoMensualMantenimiento = d;
   return ultimoMensualMantenimiento;
 }
