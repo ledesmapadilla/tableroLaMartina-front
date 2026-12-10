@@ -395,6 +395,15 @@ const lotesDelParte = (p) => {
   return (p?.lote || "").trim() ? [{ lote: p.lote, terminado: Boolean(p.terminado) }] : [];
 };
 
+// En herbicida y desmalezado el lote es obligatorio (10/12/2026). Si no
+// corresponde ninguno se elige "-", que es una opción más de la lista.
+const SIN_LOTE = "-";
+const TAREAS_CON_LOTE_OBLIGATORIO = ["herbicida", "desmalezado"];
+const pideLote = (nombreTarea) => {
+  const limpio = (nombreTarea || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return TAREAS_CON_LOTE_OBLIGATORIO.some((t) => limpio.includes(t));
+};
+
 // Los lotes del formulario: el primero y los que se sumaron, sin los vacíos.
 const lotesDelForm = (form) =>
   [{ lote: form.lote, terminado: form.terminado }, ...(form.otrosLotes || [])].filter((l) =>
@@ -1324,6 +1333,13 @@ function ProduccionCertificadoMes({
       if (!form.provisorio && pideCantidad && (form.cantidad === "" || form.cantidad === null)) {
         falta.push("la cantidad");
       }
+      if (
+        !form.provisorio &&
+        pideLote(tareas.find((t) => t._id === form.tarea)?.tarea) &&
+        !String(form.lote || "").trim()
+      ) {
+        falta.push(`el lote (si no corresponde, elija "${SIN_LOTE}")`);
+      }
       // Con Colch. Hs. las observaciones no pueden faltar, ni en un
       // provisorio (08/11/2026).
       if (conColchon && !(form.observacion || "").trim()) falta.push("las observaciones (con Colch. Hs. son obligatorias)");
@@ -1338,9 +1354,11 @@ function ProduccionCertificadoMes({
     }
 
     // Marcado terminado y después se borró el lote: no se guarda así.
+    // "-" tampoco es un lote que se pueda dar por terminado.
+    const sinLoteReal = (lote) => !String(lote || "").trim() || String(lote).trim() === SIN_LOTE;
     const terminadoSinLote =
-      (form.terminado && !String(form.lote || "").trim()) ||
-      form.otrosLotes.some((l) => l.terminado && !String(l.lote || "").trim());
+      (form.terminado && sinLoteReal(form.lote)) ||
+      form.otrosLotes.some((l) => l.terminado && sinLoteReal(l.lote));
     if (!form.provisorio && estadoEnForm && terminadoSinLote) {
       avisar({
         icon: "warning",
@@ -1815,7 +1833,7 @@ function ProduccionCertificadoMes({
   // El lote se elige del padrón; igual se puede escribir uno que todavía no
   // esté dado de alta, para no trabar la carga.
   const opcionesLote = useMemo(
-    () => lotes.map((l) => ({ valor: l.nombre, texto: l.nombre })),
+    () => [{ valor: SIN_LOTE, texto: SIN_LOTE }, ...lotes.map((l) => ({ valor: l.nombre, texto: l.nombre }))],
     [lotes]
   );
 
@@ -2816,7 +2834,8 @@ function ProduccionCertificadoMes({
                   <>
                     <Form.Control list="lotes-usados" value={form.lote} onChange={(e) => cambiar("lote", e.target.value)} style={estiloCelda} />
                     <datalist id="lotes-usados">
-                      {lotesUsados.map((l) => <option key={l} value={l} />)}
+                      <option value={SIN_LOTE} />
+                      {lotesUsados.filter((l) => l !== SIN_LOTE).map((l) => <option key={l} value={l} />)}
                     </datalist>
                   </>
                 )}
