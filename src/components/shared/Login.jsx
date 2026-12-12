@@ -66,7 +66,7 @@ export default function Login() {
             className="fw-bold mt-2"
             style={{ fontSize: '0.9rem', letterSpacing: '4px', textTransform: 'uppercase', color: '#1b4332' }}
           >
-            Tablero de control
+            Sistema de gestión
           </div>
         </div>
 

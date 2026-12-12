@@ -16,21 +16,15 @@ export const useProveedorDeOP = () => {
 
   useEffect(() => {
     let vigente = true
+    // El mapa ítem → proveedor lo arma el back (12/12/2026): antes se bajaban
+    // todas las órdenes de pago y todos los proveedores para esto.
     const leer = () =>
-      Promise.all([api.get('/op').catch(() => []), api.get('/proveedores').catch(() => [])]).then(
-        ([ordenes, proveedores]) => {
-          if (!vigente) return
-          const nombres = new Map((proveedores || []).map((p) => [String(p._id), p.razonsocial]))
-          const mapa = new Map()
-          for (const orden of ordenes || []) {
-            for (const it of orden.items || []) {
-              const nombre = nombres.get(String(it.proveedor))
-              if (it.itemId && nombre) mapa.set(String(it.itemId), nombre)
-            }
-          }
-          setPorItem(mapa)
-        }
-      )
+      api
+        .get('/op/proveedores-por-item')
+        .catch(() => ({}))
+        .then((mapa) => {
+          if (vigente) setPorItem(new Map(Object.entries(mapa || {})))
+        })
     leer()
     window.addEventListener('focus', leer)
     return () => {

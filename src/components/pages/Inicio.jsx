@@ -97,9 +97,7 @@ function Inicio() {
         {/* Título a la izquierda: el logo ocupa el centro */}
         <div style={{ whiteSpace: "nowrap" }}>
           <span className="text-white fs-6 fw-semibold">
-            Tablero de Control{" "}
-            <span style={{ fontSize: "0.82em", opacity: 0.85, marginInline: "2px" }}>&</span>{" "}
-            Gestión
+            Sistema de Gestión
           </span>
         </div>
 
