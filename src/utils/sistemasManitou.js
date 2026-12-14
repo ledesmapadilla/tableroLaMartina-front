@@ -43,6 +43,10 @@ export const SISTEMAS_COLECTIVO = [
   { id: "carroceria", titulo: "Carrocería", icono: "bi bi-bus-front" },
 ];
 
+// La de los carros porta escaleras (14/12/2026): una sola tarjeta, con las
+// tareas adentro. Igual que en el back (catalogos/tolvas.js).
+export const SISTEMAS_CARRO_ESCALERAS = [{ id: "reparacion", titulo: "Reparación", icono: "bi bi-tools" }];
+
 // Las Manitous (09/10/2026). General es la plantilla: los ítems y los
 // repuestos se cargan ahí y el back los copia a cada unidad, donde se
 // trabaja. El número de la unidad es también su C.C. Igual que en el back

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
-import { SISTEMAS_COLECTIVO, SISTEMAS_MANITOU, SISTEMAS_TOLVA, seccionManitou, unidadManitouValida, UNIDADES_MANITOU } from "./sistemasManitou";
+import { SISTEMAS_CARRO_ESCALERAS, SISTEMAS_COLECTIVO, SISTEMAS_MANITOU, SISTEMAS_TOLVA, seccionManitou, unidadManitouValida, UNIDADES_MANITOU } from "./sistemasManitou";
 
 /**
  * Lo que cambia entre las máquinas que se reparan con plantilla (31/10/2026).
@@ -79,12 +79,36 @@ export const FAMILIA_COLECTIVO = {
   sombra: "0 6px 16px rgba(153, 27, 27, 0.35)",
 };
 
+// Los carros porta escaleras (14/12/2026), igual que los colectivos: General
+// con una sola tarjeta, Reparación, y el Presupuesto al lado. Sin el "S/N"
+// (`sinCC`), que no es un carro.
+export const FAMILIA_CARRO_ESCALERAS = {
+  id: "carros-escaleras",
+  nombre: "Carro",
+  plural: "Carros",
+  general: "Reparación carros General",
+  ruta: "escaleras/reparacion",
+  seccion: (unidad) => (unidad === "general" ? "carros-escaleras-general" : `carro-${unidad}`),
+  sistemas: SISTEMAS_CARRO_ESCALERAS,
+  porFila: 2,
+  parejas: true,
+  anchoGeneral: "calc(max(120px, min(190px, (100vh - 320px) / 2.5)) * 2 + 1rem)",
+  consulta: "&familia=carros-escaleras",
+  extra: { familia: "carros-escaleras" },
+  equipo: "Carro porta escaleras",
+  sinCC: ["S/N"],
+  icono: "bi bi-truck-flatbed",
+  color: "#15803d",
+  gradiente: "linear-gradient(135deg, #14532d 0%, #15803d 100%)",
+  sombra: "0 6px 16px rgba(21, 128, 61, 0.35)",
+};
+
 // Las unidades de la familia, con el C.C. de cada una: { id, cc }.
 export const traerUnidades = async (familia) => {
   if (familia === FAMILIA_MANITOU) return UNIDADES_MANITOU.map((u) => ({ id: u, cc: u }));
   const data = await api.get("/centros-costo").catch(() => []);
   return (Array.isArray(data) ? data : [])
-    .filter((c) => (c.equipo || "").trim() === familia.equipo)
+    .filter((c) => (c.equipo || "").trim() === familia.equipo && !familia.sinCC?.includes((c.cc || "").trim().toUpperCase()))
     .map((c) => ({ id: c._id, cc: c.cc }));
 };
 

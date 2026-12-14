@@ -1,6 +1,7 @@
 // Mismo origen: al unificarse con el Tablero, Compras dejo de tener su propio
-// servidor. El proxy de Vite manda /api al backend en desarrollo, y en
-// produccion front y back son el mismo deploy.
+// servidor. El proxy de Vite manda /api al backend en desarrollo. En lo
+// publicado, el envoltorio de fetch (utils/fetchConToken.js) lo manda directo
+// al back (14/12/2026).
 const BASE = "/api";
 
 const authHeader = () =>

@@ -95,7 +95,7 @@ const ReunionSanPablo = lazy(() => import("./components/pages/ReunionSanPablo"))
 const ReparacionCarros = lazy(() => import("./components/pages/ReparacionCarros"));
 const ReparacionCarrosGeneral = lazy(() => import("./components/pages/ReparacionCarrosGeneral"));
 import { CARROS_REPARACION } from "./utils/carrosReparacion";
-import { FAMILIA_COLECTIVO, FAMILIA_TOLVA } from "./utils/familiasReparacion";
+import { FAMILIA_CARRO_ESCALERAS, FAMILIA_COLECTIVO, FAMILIA_TOLVA } from "./utils/familiasReparacion";
 const ManitouGeneralSanPablo = lazy(() => import("./components/pages/ManitouGeneralSanPablo"));
 const ChequeosManitou = lazy(() => import("./components/pages/ChequeosManitou"));
 const PresupuestoManitous = lazy(() => import("./components/pages/PresupuestoManitous"));
@@ -627,14 +627,28 @@ function LayoutDesktop() {
                 }
               />
               {/* Reparación carros (28/10/2026): una tarjeta por carro porta
-                  escaleras y la General. Sus páginas todavía caen en el 404. */}
+                  escaleras y la General. Desde el 14/12/2026 con plantilla,
+                  como las Manitou: General y cada carro, con la tarjeta
+                  Reparación. */}
               <Route
                 path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion"
                 element={<RutaCosecha><ReparacionCarros /></RutaCosecha>}
               />
               <Route
-                path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion/general"
-                element={<RutaCosecha><ReparacionCarrosGeneral /></RutaCosecha>}
+                path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion/general/presupuesto"
+                element={<RutaCosecha><PresupuestoManitous familia={FAMILIA_CARRO_ESCALERAS} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion/:unidad"
+                element={<RutaCosecha><ManitouGeneralSanPablo familia={FAMILIA_CARRO_ESCALERAS} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion/:unidad/:sistema"
+                element={<RutaCosecha><ChequeosManitou familia={FAMILIA_CARRO_ESCALERAS} /></RutaCosecha>}
+              />
+              <Route
+                path="/reparaciones/sanpablo/:cosecha/escaleras/reparacion/:unidad/:sistema/:fila"
+                element={<RutaCosecha><RepuestosChequeoManitou familia={FAMILIA_CARRO_ESCALERAS} /></RutaCosecha>}
               />
               {/* Carros porta bines y porta bolsones (29/10/2026): lo mismo que
                   Reparación carros, una tarjeta por carro y la General con la

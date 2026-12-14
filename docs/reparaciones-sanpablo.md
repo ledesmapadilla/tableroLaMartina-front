@@ -71,3 +71,7 @@ juntas unas horas; se separaron con scripts/separarElectricidadCarroceria.js.
 Las 28 tareas se cargaron en la cosecha 2027 con
 `TableroBack/scripts/cargarColectivosGeneral.js` (no duplica). Un colectivo
 nuevo en el padrón recibe la plantilla al darlo de alta.
+
+## Reparación carros con plantilla (14/12/2026)
+
+Reparación carros (carros porta escaleras) funciona como Manitous, Tolvas y Colectivos: `FAMILIA_CARRO_ESCALERAS` (utils/familiasReparacion.js) y `FAMILIA_CARROS_ESCALERAS` en el back (catalogos/tolvas.js). General es la plantilla, con una sola tarjeta, **Reparación** (y Presupuesto al lado), y se copia a cada carro del padrón (sin el S/N, `sinCC`). Tareas: Revisión de soldaduras; Revisión de ejes, rodamientos y masas; Pintura (scripts/cargarCarrosEscalerasGeneral.js, cargado en 2027 con peso 100% para la tarjeta). Modelos nuevos PesosCarroEscaleras y FechaLimiteCarroEscaleras; la fecha total sigue en FechaLimiteEscaleras.carros, ahora arriba de las tarjetas. La General vieja (solo la fecha límite) quedó para porta bines y porta bolsones.

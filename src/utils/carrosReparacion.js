@@ -1,4 +1,4 @@
-import { FAMILIA_COLECTIVO, FAMILIA_TOLVA } from "./familiasReparacion";
+import { FAMILIA_CARRO_ESCALERAS, FAMILIA_COLECTIVO, FAMILIA_TOLVA } from "./familiasReparacion";
 
 /**
  * Los tres carros de Reparaciones San Pablo con página de reparación
@@ -19,6 +19,9 @@ export const CARROS_REPARACION = {
   escaleras: {
     titulo: "Reparación carros",
     tituloGeneral: "Reparación carros · General",
+    // Con plantilla desde el 14/12/2026: General y cada carro abren las
+    // páginas de las Manitou, con una sola tarjeta (Reparación).
+    familia: FAMILIA_CARRO_ESCALERAS,
     equipo: "Carro porta escaleras",
     solapa: "carros",
     ruta: "escaleras/reparacion",
