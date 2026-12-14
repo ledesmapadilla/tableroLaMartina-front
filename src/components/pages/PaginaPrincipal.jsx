@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SesionUsuario from "../shared/SesionUsuario";
 import MenuAltas from "../shared/MenuAltas";
+import TarjetaVercel from "../shared/TarjetaVercel";
 import { usePermisos } from "../../context/permisos";
 import { useAuth } from "../../context/AuthContext";
 import { GRUPO } from "../../utils/permisosCatalogo";
@@ -81,6 +82,7 @@ function PaginaPrincipal() {
         background: "linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #334155 100%)",
         color: "#ffffff",
         userSelect: "none",
+        position: "relative",
       }}
     >
       {/* Arriba a la derecha, las altas (el mismo botón que en los navbars) y
@@ -178,6 +180,9 @@ function PaginaPrincipal() {
           })}
         </div>
       </div>
+
+      {/* Lo consumido en Vercel (14/12/2026), abajo a la izquierda. Solo el superadmin. */}
+      {user?.rol === "superadmin" && <TarjetaVercel />}
     </div>
   );
 }
