@@ -36,14 +36,15 @@ export default function TarjetaVercel() {
     };
   }, []);
 
+  // Vercel y MongoDB una al lado de la otra (14/12/2026).
   return (
     <div
-      className="d-none d-md-block"
+      className="d-none d-md-flex align-items-start"
       style={{
         position: "absolute",
         left: "1rem",
         bottom: "1rem",
-        width: "230px",
+        gap: "14px",
         padding: "10px 12px",
         borderRadius: "12px",
         background: "rgba(15, 23, 42, 0.75)",
@@ -51,55 +52,59 @@ export default function TarjetaVercel() {
         boxShadow: "0 6px 16px rgba(0, 0, 0, 0.3)",
         fontSize: "0.74rem",
       }}
-      title="Lo usado en los últimos 30 días contra el límite del plan gratis de Vercel. Si uno se pasa, esa función se pausa hasta que se cumplan 30 días."
     >
       <div
-        className="d-flex align-items-center gap-2 mb-2"
-        style={{ fontWeight: 700, fontSize: "0.8rem" }}
+        style={{ width: "210px" }}
+        title="Lo usado en los últimos 30 días contra el límite del plan gratis de Vercel. Si uno se pasa, esa función se pausa hasta que se cumplan 30 días."
       >
-        <i className="bi bi-triangle-fill" style={{ fontSize: "0.7rem" }}></i>
-        <span>Vercel · últimos 30 días</span>
+        <Titulo icono="bi bi-triangle-fill">Vercel · últimos 30 días</Titulo>
+
+        {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
+        {!datos && !error && <div className="opacity-75">Cargando…</div>}
+        {datos?.errorVercel && (
+          <div style={{ color: "#fca5a5" }}>{datos.errorVercel}</div>
+        )}
+
+        {datos?.recursos.map((r) => (
+          <Barra key={r.id} r={r} />
+        ))}
+
+        {datos?.recursos.length > 0 && (
+          <div className="opacity-50 mt-1" style={{ fontSize: "0.64rem" }}>
+            Active CPU (4 hs): solo en vercel.com › Usage
+          </div>
+        )}
       </div>
 
-      {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
-      {!datos && !error && <div className="opacity-75">Cargando…</div>}
-
-      {datos?.errorVercel && (
-        <div style={{ color: "#fca5a5" }}>{datos.errorVercel}</div>
-      )}
-
-      {datos?.recursos.map((r) => (
-        <Barra key={r.id} r={r} />
-      ))}
-
-      {datos?.recursos.length > 0 && (
-        <div className="opacity-50 mt-1" style={{ fontSize: "0.64rem" }}>
-          Active CPU (4 hs): solo en vercel.com › Usage
-        </div>
-      )}
-
       {datos?.base && (
-        <>
-          <div
-            className="d-flex align-items-center gap-2 mt-2 mb-1 pt-2"
-            style={{
-              fontWeight: 700,
-              fontSize: "0.8rem",
-              borderTop: "1px solid rgba(255, 255, 255, 0.12)",
-            }}
-          >
-            <i
-              className="bi bi-database-fill"
-              style={{ fontSize: "0.75rem" }}
-            ></i>
-            <span>MongoDB · espacio</span>
-          </div>
+        <div
+          style={{
+            width: "190px",
+            paddingLeft: "14px",
+            borderLeft: "1px solid rgba(255, 255, 255, 0.12)",
+          }}
+          title="El tamaño de la base del Tablero contra los 512 MB del plan gratis de MongoDB Atlas."
+        >
+          <Titulo icono="bi bi-database-fill">MongoDB · espacio</Titulo>
           <Barra r={datos.base} />
           <div className="opacity-50" style={{ fontSize: "0.64rem" }}>
             El límite es de todo el cluster, compartido con otras bases
           </div>
-        </>
+        </div>
       )}
+    </div>
+  );
+}
+
+// El título de cada lado.
+function Titulo({ icono, children }) {
+  return (
+    <div
+      className="d-flex align-items-center gap-2 mb-2"
+      style={{ fontWeight: 700, fontSize: "0.8rem" }}
+    >
+      <i className={icono} style={{ fontSize: "0.72rem" }}></i>
+      <span>{children}</span>
     </div>
   );
 }
