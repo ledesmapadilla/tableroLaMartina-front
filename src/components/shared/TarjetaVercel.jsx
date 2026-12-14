@@ -7,6 +7,9 @@ import { api } from "../../services/api";
  * se miden así, corridos. Solo para el superadmin (/api/dashboard/vercel).
  * El back guarda la respuesta una hora. Active CPU no sale por la API de
  * Vercel: se mira en vercel.com › Settings › Usage.
+ * Abajo, el tamaño de la base del Tablero contra los 512 MB del plan gratis
+ * de MongoDB Atlas (14/12/2026). Ese límite es de todo el cluster, que
+ * comparte con otras bases: es solo la parte del Tablero.
  */
 
 const fmt = (n, unidad) =>
@@ -15,7 +18,8 @@ const fmt = (n, unidad) =>
     : n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
 
 // Lo usado de cada límite: verde, amarillo desde el 60% y rojo desde el 85%.
-const colorDe = (pct) => (pct >= 85 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#10b981");
+const colorDe = (pct) =>
+  pct >= 85 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#10b981";
 
 export default function TarjetaVercel() {
   const [datos, setDatos] = useState(null);
@@ -49,7 +53,10 @@ export default function TarjetaVercel() {
       }}
       title="Lo usado en los últimos 30 días contra el límite del plan gratis de Vercel. Si uno se pasa, esa función se pausa hasta que se cumplan 30 días."
     >
-      <div className="d-flex align-items-center gap-2 mb-2" style={{ fontWeight: 700, fontSize: "0.8rem" }}>
+      <div
+        className="d-flex align-items-center gap-2 mb-2"
+        style={{ fontWeight: 700, fontSize: "0.8rem" }}
+      >
         <i className="bi bi-triangle-fill" style={{ fontSize: "0.7rem" }}></i>
         <span>Vercel · últimos 30 días</span>
       </div>
@@ -57,38 +64,76 @@ export default function TarjetaVercel() {
       {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
       {!datos && !error && <div className="opacity-75">Cargando…</div>}
 
-      {datos?.recursos.map((r) => {
-        const pct = r.limite ? (100 * r.usado) / r.limite : 0;
-        return (
-          <div key={r.id} className="mb-1">
-            <div className="d-flex justify-content-between">
-              <span className="opacity-75">{r.nombre}</span>
-              <span style={{ fontWeight: 700, color: colorDe(pct) }}>
-                {pct.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%
-              </span>
-            </div>
-            <div style={{ height: "4px", borderRadius: "2px", background: "rgba(255, 255, 255, 0.12)" }}>
-              <div
-                style={{
-                  width: `${Math.min(100, pct)}%`,
-                  height: "100%",
-                  borderRadius: "2px",
-                  background: colorDe(pct),
-                }}
-              />
-            </div>
-            <div className="opacity-50" style={{ fontSize: "0.66rem" }}>
-              {fmt(r.usado, r.unidad)} de {fmt(r.limite, r.unidad)}
-            </div>
-          </div>
-        );
-      })}
+      {datos?.errorVercel && (
+        <div style={{ color: "#fca5a5" }}>{datos.errorVercel}</div>
+      )}
 
-      {datos && (
+      {datos?.recursos.map((r) => (
+        <Barra key={r.id} r={r} />
+      ))}
+
+      {datos?.recursos.length > 0 && (
         <div className="opacity-50 mt-1" style={{ fontSize: "0.64rem" }}>
           Active CPU (4 hs): solo en vercel.com › Usage
         </div>
       )}
+
+      {datos?.base && (
+        <>
+          <div
+            className="d-flex align-items-center gap-2 mt-2 mb-1 pt-2"
+            style={{
+              fontWeight: 700,
+              fontSize: "0.8rem",
+              borderTop: "1px solid rgba(255, 255, 255, 0.12)",
+            }}
+          >
+            <i
+              className="bi bi-database-fill"
+              style={{ fontSize: "0.75rem" }}
+            ></i>
+            <span>MongoDB · espacio</span>
+          </div>
+          <Barra r={datos.base} />
+          <div className="opacity-50" style={{ fontSize: "0.64rem" }}>
+            El límite es de todo el cluster, compartido con otras bases
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Un recurso: nombre, %, barra y "tanto de tanto".
+function Barra({ r }) {
+  const pct = r.limite ? (100 * r.usado) / r.limite : 0;
+  return (
+    <div className="mb-1">
+      <div className="d-flex justify-content-between">
+        <span className="opacity-75">{r.nombre}</span>
+        <span style={{ fontWeight: 700, color: colorDe(pct) }}>
+          {pct.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%
+        </span>
+      </div>
+      <div
+        style={{
+          height: "4px",
+          borderRadius: "2px",
+          background: "rgba(255, 255, 255, 0.12)",
+        }}
+      >
+        <div
+          style={{
+            width: `${Math.min(100, pct)}%`,
+            height: "100%",
+            borderRadius: "2px",
+            background: colorDe(pct),
+          }}
+        />
+      </div>
+      <div className="opacity-50" style={{ fontSize: "0.66rem" }}>
+        {fmt(r.usado, r.unidad)} de {fmt(r.limite, r.unidad)}
+      </div>
     </div>
   );
 }
