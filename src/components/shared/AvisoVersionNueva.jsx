@@ -8,7 +8,10 @@ import { haySinGuardar } from "../../utils/sinGuardar";
 // arriba con "Actualizar ahora", y a los 3 minutos sin uso la página se
 // recarga sola, salvo que haya algo escrito sin guardar.
 
-const CADA = 60 * 1000; // cada cuánto se pregunta por la versión
+// Cada cuánto se pregunta por la versión: 10 minutos desde el 14/12/2026
+// (antes cada minuto). Cada pestaña abierta todo el día hacía 60 pedidos por
+// hora a Vercel; al volver a la pestaña se pregunta igual en el momento.
+const CADA = 10 * 60 * 1000;
 const SIN_USO = 3 * 60 * 1000; // cuánto sin tocar nada antes de recargar sola
 
 // Hay algo a medio hacer que la recarga perdería: una pantalla que lo avisó,
@@ -26,7 +29,7 @@ function AvisoVersionNueva() {
   const [hayNueva, setHayNueva] = useState(false);
   const ultimoUso = useRef(0);
 
-  // Preguntar por la versión: cada minuto y cada vez que se vuelve a la
+  // Preguntar por la versión: cada 10 minutos y cada vez que se vuelve a la
   // pestaña (una computadora que se suspendió a la noche avisa al prender).
   useEffect(() => {
     // En desarrollo no hay version.json: Vite ya recarga solo.

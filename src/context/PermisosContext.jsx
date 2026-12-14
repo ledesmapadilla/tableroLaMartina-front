@@ -9,7 +9,8 @@ import { resolverPermisos } from '../utils/permisosCatalogo'
  * usePermisos() (context/permisos.js).
  *
  * Los permisos se piden a la base (/api/roles/mio) al entrar, al recargar y
- * cada vez que se vuelve a la pestaña; si el pedido falla se reintenta. Hasta
+ * al volver a la pestaña (a lo sumo una vez por minuto); si el pedido falla
+ * se reintenta. Hasta
  * que llegan por primera vez vale el acceso de antes (ver
  * utils/permisosCatalogo.js). `cargados` dice si ya llegaron.
  */
@@ -23,9 +24,14 @@ export function PermisosProvider({ children }) {
     if (!rol) return
     let vigente = true
     let reintento = null
+    // Cuándo se pidieron por última vez (14/12/2026): volver a la ventana
+    // dispara focus y visibilitychange juntos, y cada ida y vuelta entre
+    // ventanas era una llamada más al back.
+    let ultimoPedido = 0
 
     const cargar = () => {
       clearTimeout(reintento)
+      ultimoPedido = Date.now()
       api
         .get('/roles/mio')
         .then((d) => {
@@ -46,7 +52,7 @@ export function PermisosProvider({ children }) {
     // un pedido que había fallado, se corrige solo, sin salir y volver a
     // entrar. Antes se pedían una sola vez y un fallo quedaba hasta recargar.
     const alVolver = () => {
-      if (document.visibilityState === 'visible') cargar()
+      if (document.visibilityState === 'visible' && Date.now() - ultimoPedido > 60000) cargar()
     }
     window.addEventListener('focus', alVolver)
     document.addEventListener('visibilitychange', alVolver)
