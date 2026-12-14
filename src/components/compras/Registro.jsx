@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Container, Card, Table, Modal } from 'react-bootstrap'
+import { Container, Card, Table } from 'react-bootstrap'
 import Swal from 'sweetalert2'
 import { api } from '../../services/api'
 import { BORDO, th, thCentro, td, tdCentro } from './formato'
@@ -48,9 +48,10 @@ const SECCIONES = {
 const nombreSeccion = (s) => SECCIONES[s] || s || ''
 
 // Qué hizo, dicho como se dice (05/11/2026; antes Alta, Cambio, Baja).
-const ACCIONES = { alta: 'Cargó', cambio: 'Editó', baja: 'Borró', login: 'Entró', vista: 'Miró' }
-const COLOR_ACCION = { Cargó: '#15803d', Editó: '#1d4ed8', Borró: '#b91c1c', Entró: '#475569', Miró: '#0e7490' }
-// Lo mismo para el título de un cambio en el detalle.
+// Las vistas ("Miró") no se guardan más desde el 14/12/2026.
+const ACCIONES = { alta: 'Cargó', cambio: 'Editó', baja: 'Borró', login: 'Entró' }
+const COLOR_ACCION = { Cargó: '#15803d', Editó: '#1d4ed8', Borró: '#b91c1c', Entró: '#475569' }
+// Cómo se nombra un alta o una baja en la columna Qué.
 const TIPO_CAMBIO = { alta: 'Alta', cambio: 'Cambio', baja: 'Baja' }
 
 /**
@@ -60,18 +61,21 @@ const TIPO_CAMBIO = { alta: 'Alta', cambio: 'Cambio', baja: 'Baja' }
  */
 const accionDe = (f) => {
   if (f.accion === 'login') return ACCIONES.login
-  if (f.accion === 'vista') return ACCIONES.vista
   const tipos = [...new Set((f.cambios || []).map((c) => c.tipo))]
   return ACCIONES[tipos.length === 1 ? tipos[0] : f.accion]
 }
 
 const resumenDe = (f) => {
   if (f.accion === 'login') return f.ok ? 'Entró al sistema' : 'Intento de entrar'
-  if (f.accion === 'vista') return f.pantalla || f.ruta
   if (!f.cambios?.length) return f.ruta.replace(/^\/api\//, '')
-  return f.cambios
-    .map((c) => (c.tipo === 'cambio' ? `${c.modelo}: ${c.campos.map((x) => x.campo).join(', ')}` : `${TIPO_CAMBIO[c.tipo]} de ${c.modelo.toLowerCase()}`))
-    .join(' · ')
+  // Las altas o bajas iguales van juntas, con cuántas son: subir el Excel
+  // contable carga cientos de filas de una vez.
+  const partes = new Map()
+  for (const c of f.cambios) {
+    const texto = c.tipo === 'cambio' ? `${c.modelo}: ${(c.campos || []).map((x) => x.campo).join(', ')}` : `${TIPO_CAMBIO[c.tipo]} de ${c.modelo.toLowerCase()}`
+    partes.set(texto, (partes.get(texto) || 0) + 1)
+  }
+  return [...partes].map(([texto, n]) => (n > 1 ? `${texto} (×${n})` : texto)).join(' · ')
 }
 
 const ZONA = 'America/Argentina/Buenos_Aires'
@@ -87,47 +91,14 @@ const hoy = (menosDias = 0) => {
   return d.toLocaleDateString('en-CA', { timeZone: ZONA })
 }
 
-// Un valor guardado como texto JSON, para leer.
-const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
-const Valor = ({ texto }) => {
-  if (texto === null || texto === undefined) return <Raya />
-  let v
-  try {
-    v = JSON.parse(texto)
-  } catch {
-    v = texto
-  }
-  if (v === null || v === '') return <Raya />
-  if (typeof v === 'string' && ISO.test(v)) {
-    const { fecha, hora } = fechaHora(v)
-    // Las fechas de un día (los partes, el gasoil) se guardan a medianoche UTC.
-    return <span>{v.endsWith('T00:00:00.000Z') ? formatFecha(v.slice(0, 10)) : `${fecha} ${hora}`}</span>
-  }
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return <span>{formatFecha(v)}</span>
-  if (typeof v === 'object') return <code style={{ fontSize: '0.66rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(v)}</code>
-  if (typeof v === 'boolean') return <span>{v ? 'Sí' : 'No'}</span>
-  return <span>{String(v)}</span>
-}
-
-// El documento entero de un alta o una baja, campo por campo.
-const camposDeDoc = (texto) => {
-  try {
-    return Object.entries(JSON.parse(texto) || {})
-      .filter(([k]) => !['_id', '__v', 'createdAt', 'updatedAt'].includes(k))
-      .map(([campo, v]) => ({ campo, valor: JSON.stringify(v) }))
-  } catch {
-    return []
-  }
-}
-
 // Un número de la tabla del resumen: en gris si es cero.
 const Cuenta = ({ n, color }) =>
   n ? <span style={{ fontWeight: 600, color }}>{n}</span> : <span style={{ color: '#cbd5e1' }}>0</span>
 
 /**
- * Una fila por usuario (05/11/2026): cuántas veces entró, cuántas pantallas
- * abrió, cuánto cargó, editó y borró, lo que no se pudo guardar y en qué
- * secciones lo hizo. El ojo lleva a sus renglones.
+ * Una fila por usuario (05/11/2026): cuántas veces entró, cuánto cargó, editó
+ * y borró, cuántas veces puso mal la contraseña y en qué secciones anduvo. El
+ * ojo lleva a sus renglones. Sin pantallas vistas desde el 14/12/2026.
  */
 function ResumenUsuarios({ filas, cargando, onVer }) {
   const total = (k) => filas.reduce((s, f) => s + (f[k] || 0), 0)
@@ -138,13 +109,10 @@ function ResumenUsuarios({ filas, cargando, onVer }) {
         <tr>
           <th style={th}>Usuario</th>
           <th style={thCentro}>Entró</th>
-          <th style={thCentro}>Miró</th>
           <th style={thCentro}>Cargó</th>
           <th style={thCentro}>Editó</th>
           <th style={thCentro}>Borró</th>
-          <th style={thCentro} title="Lo que intentó guardar y no se guardó, y las entradas con la contraseña mal">
-            No se guardó
-          </th>
+          <th style={thCentro} title="Las veces que quiso entrar con la contraseña mal">Contraseña mal</th>
           <th style={th}>Dónde cargó, editó o borró</th>
           <th style={thCentro}>Última vez</th>
           <th style={thCentro}>Ver</th>
@@ -153,7 +121,7 @@ function ResumenUsuarios({ filas, cargando, onVer }) {
       <tbody>
         {filas.length === 0 ? (
           <tr>
-            <td colSpan={10} className="text-center text-muted py-4" style={td}>
+            <td colSpan={9} className="text-center text-muted py-4" style={td}>
               {cargando ? 'Cargando…' : 'No hay nada anotado en esas fechas'}
             </td>
           </tr>
@@ -168,11 +136,10 @@ function ResumenUsuarios({ filas, cargando, onVer }) {
                     {f.rol && <span className="text-muted"> · {nombreRol(f.rol)}</span>}
                   </td>
                   <td style={tdCentro}><Cuenta n={f.entradas} color={COLOR_ACCION['Entró']} /></td>
-                  <td style={tdCentro}><Cuenta n={f.vistas} color={COLOR_ACCION['Miró']} /></td>
                   <td style={tdCentro}><Cuenta n={f.altas} color={COLOR_ACCION['Cargó']} /></td>
                   <td style={tdCentro}><Cuenta n={f.cambios} color={COLOR_ACCION['Editó']} /></td>
                   <td style={tdCentro}><Cuenta n={f.bajas} color={COLOR_ACCION['Borró']} /></td>
-                  <td style={tdCentro}><Cuenta n={f.errores + f.entradasFallidas} color="#b91c1c" /></td>
+                  <td style={tdCentro}><Cuenta n={f.entradasFallidas} color="#b91c1c" /></td>
                   <td style={{ ...td, maxWidth: '320px' }}>
                     {f.secciones.length ? f.secciones.map((x) => `${nombreSeccion(x.seccion)} (${x.n})`).join(' · ') : <Raya />}
                   </td>
@@ -188,11 +155,10 @@ function ResumenUsuarios({ filas, cargando, onVer }) {
             <tr>
               <td style={{ ...td, fontWeight: 700 }}>TOTAL</td>
               <td style={tdTotal}>{total('entradas')}</td>
-              <td style={tdTotal}>{total('vistas')}</td>
               <td style={tdTotal}>{total('altas')}</td>
               <td style={tdTotal}>{total('cambios')}</td>
               <td style={tdTotal}>{total('bajas')}</td>
-              <td style={tdTotal}>{total('errores') + total('entradasFallidas')}</td>
+              <td style={tdTotal}>{total('entradasFallidas')}</td>
               <td style={td} colSpan={3}></td>
             </tr>
           </>
@@ -204,9 +170,11 @@ function ResumenUsuarios({ filas, cargando, onVer }) {
 
 /**
  * El registro de cambios (25/10/2026): quién hizo qué y cuándo. Solo el
- * superadmin. Cada alta, cambio o baja del sistema, y cada intento de entrar;
- * en los partes y en gasoil, además, el antes y el después de cada campo.
- * Se guarda un año.
+ * superadmin. Cada alta, cambio o baja que se guardó, y cada intento de
+ * entrar. Se guarda 30 días (desde el 14/12/2026; antes un año).
+ *
+ * Sin detalle ni resultado desde el 14/12/2026: el registro dice qué se tocó
+ * (y en un cambio, qué campos), no los valores. Así pesa menos en la base.
  *
  * El back filtra por días; usuario, sección y acción se filtran acá, con las
  * opciones de todo el período.
@@ -220,7 +188,6 @@ export default function Registro() {
   const [usuario, setUsuario] = useState('')
   const [seccion, setSeccion] = useState('')
   const [accion, setAccion] = useState('')
-  const [detalle, setDetalle] = useState(null)
   // El resumen por usuario (05/11/2026): qué hizo cada uno en esas fechas.
   const [verResumen, setVerResumen] = useState(false)
   const [resumen, setResumen] = useState([])
@@ -290,14 +257,6 @@ export default function Registro() {
   )
   const hayFiltro = Boolean(usuario || seccion || accion)
 
-  const abrir = (id) =>
-    api
-      .get(`/registro/${id}`)
-      .then(setDetalle)
-      .catch((err) => Swal.fire({ icon: 'error', title: 'No se pudo abrir el detalle', text: err.message }))
-
-  const datosEnviados = detalle?.datos ? camposDeDoc(detalle.datos) : []
-
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#f8f9fa', height: '100%', overflow: 'hidden' }}>
       <Container
@@ -311,7 +270,7 @@ export default function Registro() {
             Registro de cambios
           </span>
           <span className="text-muted" style={{ fontSize: '0.78rem' }}>
-            Quién cargó, cambió o borró qué, y cuándo. Se guarda un año.
+            Quién cargó, cambió o borró qué, y cuándo. Se guarda 30 días.
           </span>
         </div>
 
@@ -376,14 +335,12 @@ export default function Registro() {
                 <th style={thCentro}>Acción</th>
                 <th style={th}>Sección</th>
                 <th style={th}>Qué</th>
-                <th style={th}>Resultado</th>
-                <th style={thCentro}>Detalle</th>
               </tr>
             </thead>
             <tbody>
               {lista.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4" style={td}>
+                  <td colSpan={6} className="text-center text-muted py-4" style={td}>
                     {cargando ? 'Cargando…' : hayFiltro ? 'Ningún renglón coincide con los filtros' : 'No hay nada anotado en esas fechas'}
                   </td>
                 </tr>
@@ -405,21 +362,7 @@ export default function Registro() {
                         </span>
                       </td>
                       <td style={td}>{nombreSeccion(f.seccion)}</td>
-                      <td style={{ ...td, maxWidth: '360px' }}>{resumenDe(f)}</td>
-                      <td style={td}>
-                        {f.ok ? (
-                          <span style={{ color: '#15803d' }}>Bien</span>
-                        ) : (
-                          <span style={{ color: '#b91c1c' }}>{f.error || `Error ${f.estado}`}</span>
-                        )}
-                      </td>
-                      <td style={tdCentro}>
-                        {f.accion === 'login' || f.accion === 'vista' ? (
-                          <Raya />
-                        ) : (
-                          <BotonAccion icono="bi-eye" titulo="Ver el detalle" onClick={() => abrir(f._id)} />
-                        )}
-                      </td>
+                      <td style={td}>{resumenDe(f)}</td>
                     </tr>
                   )
                 })
@@ -430,93 +373,6 @@ export default function Registro() {
         </div>
       </Container>
 
-      <Modal show={Boolean(detalle)} onHide={() => setDetalle(null)} centered size="lg" contentClassName="border-0 shadow-lg rounded-4">
-        <Modal.Header
-          closeButton
-          closeVariant="white"
-          style={{ backgroundColor: BORDO, color: '#fff', borderTopLeftRadius: '1rem', borderTopRightRadius: '1rem' }}
-        >
-          <Modal.Title className="fs-6 fw-bold text-white">
-            {detalle && `${quien(detalle)} · ${accionDe(detalle)} en ${nombreSeccion(detalle.seccion)}`}
-          </Modal.Title>
-        </Modal.Header>
-        {detalle && (
-          <Modal.Body className="p-3" style={{ fontSize: '0.8rem' }}>
-            <div className="text-muted mb-3">
-              {(() => {
-                const { fecha, hora } = fechaHora(detalle.fecha)
-                return `${fecha} ${hora}`
-              })()}{' '}
-              · {detalle.metodo} {detalle.ruta}
-              {detalle.ip && ` · IP ${detalle.ip}`}
-            </div>
-
-            {detalle.cambios.map((c, i) => {
-              const filasCambio = c.tipo === 'cambio' ? c.campos : camposDeDoc(c.doc)
-              return (
-                <div key={i} className="mb-3">
-                  <div className="fw-bold mb-1" style={{ color: BORDO }}>
-                    {TIPO_CAMBIO[c.tipo]} de {c.modelo.toLowerCase()}
-                  </div>
-                  <Table className="mb-0 tabla-informe tabla-compras" style={{ width: '100%' }}>
-                    <thead>
-                      <tr>
-                        <th style={{ ...th, width: '180px' }}>Campo</th>
-                        {c.tipo === 'cambio' ? (
-                          <>
-                            <th style={th}>Antes</th>
-                            <th style={th}>Después</th>
-                          </>
-                        ) : (
-                          <th style={th}>{c.tipo === 'alta' ? 'Cómo quedó' : 'Cómo estaba'}</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filasCambio.map((x) => (
-                        <tr key={x.campo}>
-                          <td style={{ ...td, fontWeight: 500 }}>{x.campo}</td>
-                          {c.tipo === 'cambio' ? (
-                            <>
-                              <td style={td}><Valor texto={x.antes} /></td>
-                              <td style={td}><Valor texto={x.despues} /></td>
-                            </>
-                          ) : (
-                            <td style={td}><Valor texto={x.valor} /></td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
-              )
-            })}
-
-            <div className="fw-bold mb-1" style={{ color: BORDO }}>
-              Lo que se mandó
-            </div>
-            {datosEnviados.length ? (
-              <Table className="mb-0 tabla-informe tabla-compras" style={{ width: '100%' }}>
-                <tbody>
-                  {datosEnviados.map((x) => (
-                    <tr key={x.campo}>
-                      <td style={{ ...td, fontWeight: 500, width: '180px' }}>{x.campo}</td>
-                      <td style={td}><Valor texto={x.valor} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            ) : (
-              <div className="text-muted">Nada (solo la dirección)</div>
-            )}
-            {!detalle.ok && (
-              <div className="mt-3" style={{ color: '#b91c1c' }}>
-                No se guardó: {detalle.error || `error ${detalle.estado}`}
-              </div>
-            )}
-          </Modal.Body>
-        )}
-      </Modal>
     </div>
   )
 }
