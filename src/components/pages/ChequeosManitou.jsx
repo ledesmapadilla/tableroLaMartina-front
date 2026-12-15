@@ -266,13 +266,14 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
   };
 
   // Un texto de varios renglones: Enter guarda, Shift+Enter baja de renglón.
+  // Más alto desde el 15/12/2026 (5 renglones, se puede estirar).
   const campoTexto = (valor, onChange, placeholder, alEnter, autoFocus) => (
     <Form.Control
       as="textarea"
-      rows={2}
+      rows={5}
       className="rounded-3"
       size="sm"
-      style={campo}
+      style={{ ...campo, resize: "vertical", minHeight: "110px" }}
       value={valor}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
@@ -284,7 +285,7 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
   );
 
   return (
-    <Modal show={Boolean(fila)} onHide={cerrar} centered size="lg" contentClassName="border-0 shadow-lg rounded-4">
+    <Modal show={Boolean(fila)} onHide={cerrar} centered size="xl" contentClassName="border-0 shadow-lg rounded-4">
       {encabezado}
       {/* Placeholders más chicos y en gris claro (04/12/2026). */}
       <Modal.Body className="p-4 form-placeholder-suave">
@@ -519,6 +520,10 @@ export default function ChequeosManitou({
 
   const pasa = (f) => pasaFiltro(f, filtroActivo, cotizaciones);
   const visibles = filas.filter(pasa);
+  // El número de cada fila en la tabla completa; la que va sin número
+  // (sinNumero) no lo lleva ni cuenta para las demás (15/12/2026).
+  const numeros = new Map();
+  filas.forEach((f) => !f.sinNumero && numeros.set(f._id, numeros.size + 1));
   if (embebido && hayFiltro(filtroActivo) && !cargando && visibles.length === 0) return null;
 
   const reemplazar = (fila) => setFilas((prev) => prev.map((f) => (f._id === fila._id ? fila : f)));
@@ -962,9 +967,9 @@ export default function ChequeosManitou({
                 </tr>
               ) : (
                 // El número es el de la tabla completa, aun filtrada.
-                filas.map((f, idx) => pasa(f) && (
+                filas.map((f) => pasa(f) && (
                   <tr key={f._id}>
-                    <td style={{ ...tdCentro, color: "#94a3b8" }}>{idx + 1}</td>
+                    <td style={{ ...tdCentro, color: "#94a3b8" }}>{numeros.get(f._id) ?? ""}</td>
                     <td style={{ ...td, fontWeight: 600 }}>{f.item}</td>
                     <td style={{ ...td, color: "#475569" }}>
                       {f.no_aplica ? <span style={{ fontWeight: 700 }}>NO APLICA</span> : f.descripcion || <Raya />}

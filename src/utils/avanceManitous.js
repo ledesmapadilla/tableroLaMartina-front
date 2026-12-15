@@ -10,15 +10,22 @@ import { FAMILIA_MANITOU } from "./familiasReparacion";
 // una. Devuelve { [unidad]: % }; sin pesos de los sistemas, vacío.
 // Lo usan las tarjetas de Manitous y la de Manitous en Reparaciones San Pablo,
 // y las de las tolvas (`familia` y `unidades`, 31/10/2026).
+// Desde el 15/12/2026 las tareas de todas las unidades vienen en un solo
+// pedido y solo con lo que usa la cuenta (/chequeos/avance): antes era uno
+// por unidad, con todo, y las páginas tardaban en aparecer.
 export const traerAvancesManitou = async (cosecha, familia = FAMILIA_MANITOU, unidades = UNIDADES_MANITOU) => {
-  const [r, ...listas] = await Promise.all([
+  if (!unidades.length) return {};
+  const secciones = unidades.map((u) => familia.seccion(u));
+  const [r, todas] = await Promise.all([
     api.get(`/ingresos-sanpablo/pesos-manitou?cosecha=${cosecha}${familia.consulta}`).catch(() => ({})),
-    ...unidades.map((u) =>
-      api.get(`/ingresos-sanpablo/chequeos?cosecha=${cosecha}&seccion=${familia.seccion(u)}`).catch(() => [])
-    ),
+    api
+      .get(`/ingresos-sanpablo/chequeos/avance?cosecha=${cosecha}&secciones=${encodeURIComponent(secciones.join(","))}`)
+      .catch(() => []),
   ]);
+  const porSeccion = {};
+  for (const f of Array.isArray(todas) ? todas : []) (porSeccion[f.seccion] ??= []).push(f);
   const pares = unidades.map((u, i) => {
-    const lista = Array.isArray(listas[i]) ? listas[i] : [];
+    const lista = porSeccion[secciones[i]] ?? [];
     const filas = Object.fromEntries(familia.sistemas.map((s) => [s.id, lista.filter((f) => f.sistema === s.id)]));
     return [u, avanceManitou(filas, r?.pesos || {}, familia.sistemas).total];
   });
