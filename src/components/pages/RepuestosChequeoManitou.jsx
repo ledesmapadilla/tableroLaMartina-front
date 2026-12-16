@@ -36,7 +36,7 @@ const precioCotizado = (p) => (p?.estado === "Cotizado" ? opcionElegida(p)?.prec
 
 const estadoRepuesto = (r) =>
   r.pedido && r.nro_pedido
-    ? `Pedido ${fmtNro(r.nro_pedido, "sanpablo", "reparaciones")}`
+    ? `Pedido ${fmtNro(r.nro_pedido, "sanpablo", "reparaciones", false, r.reparacionAnual)}`
     : r.pedido
       ? "Pedido"
       : r.cant > 0
@@ -57,6 +57,8 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
   // General es la plantilla: ahí se cargan, corrigen y borran, y el back lo
   // copia a cada Manitou. En una Manitou, de lo copiado solo se cambia la
   // cantidad; ahí se cotiza y se pide, con el C.C. de la unidad (09/10/2026).
+  // Desde el 16/12/2026 en una Manitou también se cargan nuevos: quedan solo
+  // en ella (no van a General ni a las otras).
   const esGeneral = unidad === "general";
   const raiz = `/reparaciones/sanpablo/${param}/${familia.ruta}/${unidad}`;
   const cosecha = cosechaDeParam(param);
@@ -106,7 +108,7 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
     Swal.fire({
       icon: "success",
       title: "Repuesto pedido",
-      text: r?.nro_pedido ? `Pedido ${fmtNro(r.nro_pedido, "sanpablo", "reparaciones")} en Compras.` : undefined,
+      text: r?.nro_pedido ? `Pedido ${fmtNro(r.nro_pedido, "sanpablo", "reparaciones", false, r.reparacionAnual)} en Compras.` : undefined,
       timer: 1600,
       showConfirmButton: false,
       width: "300px",
@@ -280,7 +282,7 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
             <Form.Control
               {...control}
               value={form.nombre_repuesto}
-              placeholder="Nombre de repuesto"
+              placeholder="Nombre del repuesto o servicio"
               onChange={(e) => cambiar("nombre_repuesto", e.target.value)}
               autoFocus
               required
@@ -399,14 +401,14 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
       columnas: esGeneral
         ? [
             { titulo: "#", ancho: 6 },
-            { titulo: "Repuesto", ancho: 32 },
+            { titulo: "Repuesto/servicio", ancho: 32 },
             { titulo: "Cant.", ancho: 8 },
             { titulo: "Un.", ancho: 8 },
             { titulo: "Descripción", ancho: 40 },
           ]
         : [
             { titulo: "#", ancho: 6 },
-            { titulo: "Repuesto", ancho: 32 },
+            { titulo: "Repuesto/servicio", ancho: 32 },
             { titulo: "Cant.", ancho: 8 },
             { titulo: "Un.", ancho: 8 },
             { titulo: "C.C.", ancho: 10 },
@@ -478,7 +480,7 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="fw-bold" style={{ fontSize: "1.5rem", lineHeight: 1, color: VERDE, letterSpacing: "0.02em" }}>
-              REPUESTOS · {(fila?.item || "").toUpperCase()}
+              REPUESTOS/SERVICIO · {(fila?.item || "").toUpperCase()}
             </div>
             <div className="text-secondary fw-semibold" style={{ fontSize: "0.82rem" }}>
               {esGeneral ? "General (plantilla)" : `${familia.nombre} ${nombre}`} · {sistema.titulo} · Cosecha {param}
@@ -537,7 +539,7 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
             <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
               <tr>
                 <th style={{ ...thCentro, width: "36px" }}>#</th>
-                <th style={{ ...th, minWidth: "220px" }}>Repuesto</th>
+                <th style={{ ...th, minWidth: "220px" }}>Repuesto/servicio</th>
                 <th style={{ ...thCentro, width: "56px" }}>Cant.</th>
                 <th style={{ ...thCentro, width: "56px" }}>Un.</th>
                 {!esGeneral && <th style={{ ...thCentro, width: "72px" }}>C.C.</th>}
@@ -677,8 +679,9 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
                     )
                   )}
                   {/* El renglón para cargar uno nuevo, mientras no se corrige
-                      otro. Solo en General: de ahí se copia a las Manitou. */}
-                  {esGeneral && !sinEditar && !repuestoId && renglonForm(repuestos.length + 1)}
+                      otro. En General se copia a las Manitou; en una Manitou
+                      queda solo en ella (16/12/2026). */}
+                  {!sinEditar && !repuestoId && renglonForm(repuestos.length + 1)}
                   {/* El total de lo cotizado; lo que falta cotizar no suma. */}
                   {!esGeneral && repuestos.length > 0 && (
                     <tr className="fila-total">
@@ -695,10 +698,10 @@ export default function RepuestosChequeoManitou({ familia = FAMILIA_MANITOU }) {
                       <td style={td}></td>
                     </tr>
                   )}
-                  {(sinEditar || !esGeneral) && repuestos.length === 0 && (
+                  {sinEditar && repuestos.length === 0 && (
                     <tr>
                       <td colSpan={columnas} className="text-center text-muted py-4" style={td}>
-                        {esGeneral ? "Sin repuestos." : "Sin repuestos. Se cargan en General."}
+                        Sin repuestos/servicio.
                       </td>
                     </tr>
                   )}

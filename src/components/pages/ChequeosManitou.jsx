@@ -941,7 +941,7 @@ export default function ChequeosManitou({
                 {!esGeneral && <th style={{ ...thCentro, width: "96px" }}>Detalle reparación</th>}
                 {!esGeneral && <th style={{ ...thCentro, width: "60px" }}>Avance</th>}
                 {/* La línea fuerte separa lo del chequeo de lo de los repuestos. */}
-                <th className="col-corte" style={{ ...thCentro, width: "72px" }}>Repuestos</th>
+                <th className="col-corte" style={{ ...thCentro, width: "96px" }}>Repuestos/servicio</th>
                 {!esGeneral && <th style={{ ...thCentro, width: "108px" }}>Estado</th>}
                 <th style={{ ...thCentro, width: esGeneral ? "64px" : "76px" }}></th>
               </tr>
@@ -1047,20 +1047,26 @@ export default function ChequeosManitou({
                         ) : f.repuestos?.length ? (
                           <BotonAccion
                             icono="bi-eye"
-                            titulo="Ver los repuestos"
+                            titulo="Ver los repuestos/servicio"
                             variante="primary"
                             onClick={() => navigate(`${raiz}/${idSistema}/${f._id}`)}
                           />
-                        ) : esGeneral ? (
+                        ) : (
+                          /* Sin repuestos, el + (16/12/2026: también en una
+                             unidad, donde lo cargado queda solo en ella). */
                           <BotonAccion
                             icono="bi-plus-lg"
-                            titulo={sinEditar ? "Sin permiso para editar" : "Agregar repuestos"}
+                            titulo={
+                              sinEditar
+                                ? "Sin permiso para editar"
+                                : esGeneral
+                                  ? "Agregar repuestos/servicio"
+                                  : `Agregar repuestos/servicio solo en esta ${familia.nombre}`
+                            }
                             variante="success"
                             onClick={() => navigate(`${raiz}/${idSistema}/${f._id}`)}
                             deshabilitado={sinEditar}
                           />
-                        ) : (
-                          <Raya />
                         )}
                       </div>
                     </td>

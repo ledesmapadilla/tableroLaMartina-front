@@ -7,7 +7,38 @@ import TractorIcon from "../shared/TractorIcon";
 import LogoNavbar from "../shared/LogoNavbar";
 import { CATEGORIA_COLORES, opcionesFiltroCategoria } from "../../utils/categoriasTractor";
 import { usePermisos } from "../../context/permisos";
+import { avanceDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
+import { SISTEMAS_MANITOU } from "../../utils/sistemasManitou";
+
+// Una tarea de la Manitou en Reparaciones San Pablo (16/12/2026), con la
+// forma de un trabajo del tractor para la tabla, los filtros y el Excel: el
+// sistema es la categoría y la tarea, el diagnóstico. El estado sale del
+// avance que carga el taller.
+const desdeManitou = (f) => {
+  const avance = f.avance ?? (f.chequeado ? 100 : 0);
+  return {
+    ...f,
+    manitou: true,
+    parte: SISTEMAS_MANITOU.find((s) => s.id === f.sistema)?.titulo || f.sistema,
+    diagnostico: f.item,
+    descripcion: f.descripcion,
+    estado: avance >= 100 ? "Terminada" : avance > 0 ? "En proceso" : "Pendiente",
+    avance,
+    repuestosManitou: f.repuestos || [],
+    repuestos: [],
+  };
+};
+
+// Cuándo se hizo (16/12/2026): lo de la Manitou es de la reparación anual de
+// su cosecha; lo de la tarjeta de reparaciones, durante la cosecha.
+const momentoDe = (t) => (t.manitou ? `Reparación anual ${t.cosecha}` : "Cosecha");
+
+// El detalle de reparación de una tarea de la Manitou, en un texto.
+const detalleManitou = (t) =>
+  (t.reparaciones || [])
+    .map((r) => `${r.realizado ? "✔ " : ""}${r.detalle || ""}${r.notas ? ` (${r.notas})` : ""}`)
+    .join(" | ");
 
 // Formateo seguro de fechas sin desfase horario UTC
 const formatF = (iso) => {
@@ -47,6 +78,131 @@ const GRUPOS = {
   8: { label: "En desuso", supervisor: "" },
 };
 
+const bloque = "bg-white p-3 rounded-3 border mb-3 shadow-sm";
+
+// La ficha de una tarea de la Manitou (16/12/2026): el detalle de reparación
+// que se carga en Reparaciones San Pablo, con lo hecho, las notas y los
+// repuestos.
+function FichaManitou({ t }) {
+  const color = t.avance >= 100 ? "#15803d" : t.avance > 0 ? "#b45309" : "#b91c1c";
+  return (
+    <div>
+      <div className={bloque}>
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-2 mb-3">
+          <div>
+            <h5 className="fw-bold text-dark mb-0">{t.item}</h5>
+            <span className="text-muted small">Primera reparación cargada el {formatF(t.fecha)}</span>
+          </div>
+          <span className="badge px-2.5 py-1 fw-semibold" style={{ backgroundColor: "#f8fafc", color, border: `1px solid ${color}` }}>
+            Avance {t.avance}%
+          </span>
+        </div>
+        <Row className="g-2 small text-secondary">
+          <Col md={4}>
+            <span className="fw-semibold text-dark d-block">Categoría:</span>
+            <span>{t.parte}</span>
+          </Col>
+          <Col md={4}>
+            <span className="fw-semibold text-dark d-block">Taller / Lugar:</span>
+            <span>Reparaciones San Pablo › Manitous</span>
+          </Col>
+          <Col md={4}>
+            <span className="fw-semibold text-dark d-block">Cosecha:</span>
+            <span>{t.cosecha}</span>
+          </Col>
+        </Row>
+        {t.descripcion && (
+          <p className="text-secondary small mb-0 mt-2" style={{ whiteSpace: "pre-wrap" }}>
+            {t.descripcion}
+          </p>
+        )}
+      </div>
+
+      <div className={bloque}>
+        <h6 className="fw-bold text-dark mb-2 small">
+          <i className="bi bi-tools me-1.5 text-success"></i>Detalle de reparación
+        </h6>
+        <div className="table-responsive rounded-3 border">
+          <Table size="sm" className="mb-0 align-middle" style={{ fontSize: "0.8rem" }}>
+            <thead className="table-light">
+              <tr>
+                <th style={{ width: "90px" }} className="text-center">Cargada</th>
+                <th>Trabajo</th>
+                <th style={{ width: "90px" }} className="text-center">Realizado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.reparaciones.map((r) => (
+                <tr key={r._id}>
+                  <td className="text-center">{formatF(r.fecha)}</td>
+                  <td>
+                    <div className="fw-semibold" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                      {r.detalle || "—"}
+                    </div>
+                    {r.notas && (
+                      <div className="text-secondary" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                        {r.notas}
+                      </div>
+                    )}
+                  </td>
+                  <td className="text-center">
+                    {r.realizado ? (
+                      <i className="bi bi-check-circle-fill text-success"></i>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      </div>
+
+      {t.repuestosManitou.length > 0 && (
+        <div className={bloque}>
+          <h6 className="fw-bold text-dark mb-2 small">
+            <i className="bi bi-box-seam me-1.5 text-warning"></i>Repuestos
+          </h6>
+          <div className="table-responsive rounded-3 border">
+            <Table size="sm" className="mb-0 text-center align-middle" style={{ fontSize: "0.8rem" }}>
+              <thead className="table-light">
+                <tr>
+                  <th className="text-start">Repuesto</th>
+                  <th>Cant.</th>
+                  <th>Pedido</th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.repuestosManitou.map((r, i) => (
+                  <tr key={i}>
+                    <td className="text-start fw-semibold">{r.nombre_repuesto}</td>
+                    <td>
+                      {r.cant} {r.unidad}
+                    </td>
+                    <td>{r.pedido ? `N° ${r.nro_pedido ?? "—"}` : "Sin pedir"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {t.observaciones && (
+        <div className="bg-white p-3 rounded-3 border shadow-sm">
+          <h6 className="fw-bold text-dark mb-1 small">
+            <i className="bi bi-chat-text me-1.5 text-secondary"></i>Observaciones
+          </h6>
+          <p className="text-secondary small mb-0" style={{ whiteSpace: "pre-wrap" }}>
+            {t.observaciones}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function HistorialTractor() {
   // Ver sin editar (tabla de Roles): el borrar queda a la vista pero
   // deshabilitado.
@@ -66,7 +222,8 @@ function HistorialTractor() {
   const [busqueda, setBusqueda] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("Todas");
   const opcionesCategoria = useMemo(() => opcionesFiltroCategoria(trabajos), [trabajos]);
-  const [filtroEstado, setFiltroEstado] = useState(consulta ? "Todas" : "Pendientes / En proceso"); // 'Pendientes / En proceso' | 'Todas' | 'Terminada' | 'En proceso' | 'Pendiente'
+  // Abre sin filtrar por estado (16/12/2026, pedido del usuario).
+  const [filtroEstado, setFiltroEstado] = useState("Todas"); // 'Pendientes / En proceso' | 'Todas' | 'Terminada' | 'En proceso' | 'Pendiente'
   const [filtroTaller, setFiltroTaller] = useState("Todos"); // 'Todos' | 'Taller Propio' | 'Tercero'
   const [filtroSoloParadas, setFiltroSoloParadas] = useState(Boolean(state?.soloParadas || state?.maquinaParada));
 
@@ -79,9 +236,18 @@ function HistorialTractor() {
     Promise.all([
       fetch(`/api/tractores/${tractorId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/trabajos-tractor/tractor/${tractorId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-    ]).then(([trac, trabs]) => {
+      // Si es una Manitou, también lo de Reparaciones San Pablo, de todas
+      // las cosechas (16/12/2026).
+      fetch(`/api/trabajos-tractor/tractor/${tractorId}/manitou`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ]).then(([trac, trabs, manitou]) => {
       if (trac) setTractor(trac);
-      setTrabajos(Array.isArray(trabs) ? trabs : []);
+      const todos = [
+        ...(Array.isArray(trabs) ? trabs : []),
+        ...(Array.isArray(manitou) ? manitou.map(desdeManitou) : []),
+      ];
+      const dia = (t) => String(t.fecha || "").slice(0, 10);
+      todos.sort((a, b) => dia(b).localeCompare(dia(a)));
+      setTrabajos(todos);
       setCargando(false);
     });
   };
@@ -140,7 +306,10 @@ function HistorialTractor() {
         const enRepuestos = (t.repuestos || []).some((r) =>
           (r.repuesto || "").toLowerCase().includes(q) || (r.proveedor || "").toLowerCase().includes(q)
         );
-        if (!enDiag && !enRep && !enDesc && !enResp && !enTaller && !enParte && !enRepuestos) {
+        const enManitou =
+          detalleManitou(t).toLowerCase().includes(q) ||
+          (t.repuestosManitou || []).some((r) => (r.nombre_repuesto || "").toLowerCase().includes(q));
+        if (!enDiag && !enRep && !enDesc && !enResp && !enTaller && !enParte && !enRepuestos && !enManitou) {
           return false;
         }
       }
@@ -148,11 +317,6 @@ function HistorialTractor() {
       return true;
     });
   }, [trabajos, filtroEstado, filtroCategoria, filtroTaller, busqueda]);
-
-  // Contadores de tareas
-  const pendientes = trabajos.filter((t) => estadoNormalizado(t.estado) === "Pendiente").length;
-  const enProceso = trabajos.filter((t) => estadoNormalizado(t.estado) === "En proceso").length;
-  const cantPendientesOEnProceso = pendientes + enProceso;
 
   const abrirDetalle = (t) => {
     setTrabajoSeleccionado(t);
@@ -218,6 +382,7 @@ function HistorialTractor() {
 
     const columnas = [
       "Fecha",
+      "Momento",
       "Horómetro",
       "Categoría",
       "Diagnóstico",
@@ -262,19 +427,25 @@ function HistorialTractor() {
     const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
 
     trabajosFiltrados.forEach((t, idx) => {
-      const repList = (t.repuestos || [])
-        .map((r) => `${r.repuesto || "Repuesto"} (x${r.cantidad || 1}) - ${pesos(r.precio)}`)
-        .join(", ");
+      const repList = t.manitou
+        ? t.repuestosManitou.map((r) => `${r.nombre_repuesto} (x${r.cant} ${r.unidad || ""})`.replace(" )", ")")).join(", ")
+        : (t.repuestos || [])
+            .map((r) => `${r.repuesto || "Repuesto"} (x${r.cantidad || 1}) - ${pesos(r.precio)}`)
+            .join(", ");
 
-      const tallerStr =
-        t.taller === "Tercero" ? `Tercero: ${t.nombreTaller || "Externo"}` : t.taller || "Taller Propio";
+      const tallerStr = t.manitou
+        ? `Reparaciones San Pablo (cosecha ${t.cosecha})`
+        : t.taller === "Tercero"
+        ? `Tercero: ${t.nombreTaller || "Externo"}`
+        : t.taller || "Taller Propio";
 
       const fila = ws.addRow([
         formatF(t.fecha),
+        momentoDe(t),
         t.horometro ? `${t.horometro} hs` : "-",
         t.parte || "Mecánica general",
         t.diagnostico || t.descripcion || "-",
-        t.reparacion || t.descripcion || "-",
+        (t.manitou ? detalleManitou(t) : t.reparacion || t.descripcion) || "-",
         estadoNormalizado(t.estado),
         tallerStr,
         t.responsable || "-",
@@ -307,6 +478,7 @@ function HistorialTractor() {
 
     ws.columns = [
       { width: 14 }, // Fecha
+      { width: 24 }, // Momento
       { width: 14 }, // Horómetro
       { width: 22 }, // Categoría
       { width: 35 }, // Diagnóstico
@@ -469,40 +641,9 @@ function HistorialTractor() {
       {/* Tarjeta, filtros y tabla comparten el ancho: más angosto que la
           pantalla, centrado, para que la tabla no se estire de más. */}
       <Container fluid className="px-4 py-3" style={{ maxWidth: "1300px", margin: "0 auto" }}>
-        {/* Fila Superior: Tarjeta Centrada de Tareas Pendientes / En Proceso y Botón de Excel a la derecha */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div style={{ width: "100px" }}></div> {/* Espaciador balanceador */}
-
-          {/* Tarjeta Centrada de Tareas Pendientes / En Proceso */}
-          <div
-            className="shadow-sm bg-white rounded-3 px-4 py-2.5 d-flex align-items-center gap-3 border"
-            style={{ borderColor: "#cbd5e1" }}
-          >
-            <div
-              className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{
-                width: "38px",
-                height: "38px",
-                backgroundColor: cantPendientesOEnProceso > 0 ? "#fef3c7" : "#dcfce7",
-                color: cantPendientesOEnProceso > 0 ? "#b45309" : "#15803d",
-                fontSize: "1.2rem",
-              }}
-            >
-              <i className={cantPendientesOEnProceso > 0 ? "bi bi-hourglass-split" : "bi bi-check2-circle"}></i>
-            </div>
-            <div className="text-center">
-              <div className="text-muted small fw-semibold">Tareas pendientes o en proceso</div>
-              <div className="d-flex align-items-center justify-content-center gap-2">
-                <h4 className="fw-bold mb-0 text-dark">{cantPendientesOEnProceso}</h4>
-                <span className="text-muted small" style={{ fontSize: "0.82rem" }}>
-                  {cantPendientesOEnProceso > 0
-                    ? `(${pendientes} pendientes, ${enProceso} en proceso)`
-                    : "— Sin tareas pendientes (Al día)"}
-                </span>
-              </div>
-            </div>
-          </div>
-
+        {/* Arriba, solo el Excel a la derecha: el recuadro de tareas
+            pendientes se sacó el 16/12/2026. */}
+        <div className="d-flex align-items-center justify-content-end mb-3">
           {/* Botón Excel Arriba a la Derecha */}
           <div style={{ width: "100px" }} className="text-end">
             <Button
@@ -723,13 +864,10 @@ function HistorialTractor() {
                 <tr className="fw-normal align-middle">
                   {[
                     { h: "Fecha", w: "90px" },
-                    { h: "Categoría", w: "145px" },
-                    { h: "Diagnóstico", min: "210px" },
-                    { h: "Reparación", min: "220px" },
-                    { h: "Taller", w: "135px" },
-                    { h: "Repuestos", w: "105px" },
-                    { h: "Estado", w: "105px" },
-                    { h: "Acción", w: "60px" },
+                    { h: "Momento", w: "140px" },
+                    { h: "Categoría", w: "160px" },
+                    { h: "Diagnóstico", min: "300px" },
+                    { h: "Detalle", w: "80px" },
                   ].map(({ h, w, min }) => (
                     <th
                       key={h}
@@ -752,14 +890,14 @@ function HistorialTractor() {
               <tbody>
                 {cargando ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-4 text-muted">
+                    <td colSpan={5} className="text-center py-4 text-muted">
                       <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                       Cargando historial de reparaciones...
                     </td>
                   </tr>
                 ) : trabajosFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-4 text-muted">
+                    <td colSpan={5} className="text-center py-4 text-muted">
                       <i className="bi bi-inbox fs-2 d-block mb-2 text-secondary opacity-50"></i>
                       {busqueda ||
                       filtroCategoria !== "Todas" ||
@@ -772,9 +910,6 @@ function HistorialTractor() {
                 ) : (
                   trabajosFiltrados.map((t) => {
                     const estiloCat = CATEGORIA_COLORES[t.parte] || CATEGORIA_COLORES["Otros"];
-                    const est = estadoNormalizado(t.estado);
-                    const esTerminada = est === "Terminada";
-                    const esEnProceso = est === "En proceso";
                     const esParadaFila = !consulta && Boolean(t.maquinaParada || estaParada);
 
                     return (
@@ -782,6 +917,15 @@ function HistorialTractor() {
                         {/* Fecha */}
                         <td className="fw-semibold text-dark text-center" style={{ padding: "2px 5px" }}>
                           {formatF(t.fecha)}
+                        </td>
+
+                        {/* Momento: reparación anual o cosecha */}
+                        <td
+                          className="text-center text-dark"
+                          style={{ padding: "2px 5px" }}
+                          title={t.manitou ? "Cargada en Reparaciones San Pablo › Manitous" : "Cargada en la tarjeta de reparaciones"}
+                        >
+                          {momentoDe(t)}
                         </td>
 
                         {/* Categoría */}
@@ -800,127 +944,38 @@ function HistorialTractor() {
                           </span>
                         </td>
 
-                        {/* Diagnóstico (clicable para ver la ficha) */}
+                        {/* Diagnóstico */}
                         <td style={{ padding: "2px 5px" }}>
-                          <div
-                            className="fw-medium text-dark text-truncate"
-                            style={{ maxWidth: "230px", cursor: "pointer" }}
-                            title={t.diagnostico || t.descripcion || "—"}
-                            onClick={() => abrirDetalle(t)}
-                          >
-                            {t.diagnostico || t.descripcion || "—"}
-                          </div>
-                          {!consulta && t.maquinaParada && (
+                          <div className="d-flex align-items-center gap-1" style={{ minWidth: 0 }}>
                             <span
-                              className="badge bg-danger-subtle text-danger border border-danger-subtle px-1 py-0 mt-0.5"
-                              style={{ fontSize: "0.64rem" }}
+                              className="fw-medium text-dark text-truncate"
+                              style={{ maxWidth: "520px" }}
+                              title={t.diagnostico || t.descripcion || "—"}
                             >
-                              <i className="bi bi-exclamation-triangle-fill me-1"></i>Parada
+                              {t.diagnostico || t.descripcion || "—"}
                             </span>
-                          )}
-                        </td>
-
-                        {/* Reparación realizada */}
-                        <td style={{ padding: "2px 5px" }}>
-                          <div
-                            className="text-secondary text-truncate"
-                            style={{ maxWidth: "240px", cursor: "pointer" }}
-                            title={t.reparacion || t.descripcion || "—"}
-                            onClick={() => abrirDetalle(t)}
-                          >
-                            {t.reparacion || t.descripcion || <span className="text-muted fst-italic">Sin detalle de avance</span>}
+                            {!consulta && t.maquinaParada && (
+                              <span
+                                className="badge bg-danger-subtle text-danger border border-danger-subtle px-1 py-0 flex-shrink-0"
+                                style={{ fontSize: "0.64rem" }}
+                              >
+                                <i className="bi bi-exclamation-triangle-fill me-1"></i>Parada
+                              </span>
+                            )}
                           </div>
                         </td>
 
-                        {/* Taller */}
-                        <td className="text-center" style={{ padding: "2px 5px" }}>
-                          {t.taller === "Tercero" ? (
-                            <span
-                              className="badge px-1.5 py-0.5 fw-medium"
-                              style={{
-                                backgroundColor: "#fed7aa",
-                                color: "#9a3412",
-                                border: "1px solid #f97316",
-                                fontSize: "0.68rem",
-                              }}
-                              title={`Taller externo: ${t.nombreTaller || "Tercero"}`}
-                            >
-                              <i className="bi bi-building me-1"></i>
-                              {t.nombreTaller || "Tercero"}
-                            </span>
-                          ) : (
-                            <span
-                              className="badge px-1.5 py-0.5 fw-medium"
-                              style={{
-                                backgroundColor: "#f0fdf4",
-                                color: "#166534",
-                                border: "1px solid #bbf7d0",
-                                fontSize: "0.68rem",
-                              }}
-                            >
-                              <i className="bi bi-wrench me-1"></i>T. Propio
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Repuestos (clicable para ver la ficha) */}
-                        <td className="text-center" style={{ padding: "2px 5px" }}>
-                          {t.repuestos && t.repuestos.length > 0 ? (
-                            <span
-                              className="badge bg-primary-subtle text-primary border border-primary-subtle px-1.5 py-0.5"
-                              style={{ fontSize: "0.68rem", cursor: "pointer" }}
-                              onClick={() => abrirDetalle(t)}
-                              title="Ver repuestos utilizados"
-                            >
-                              <i className="bi bi-box-seam me-1"></i>
-                              {t.repuestos.length} {t.repuestos.length === 1 ? "repuesto" : "repuestos"}
-                            </span>
-                          ) : (
-                            <span className="text-muted small fst-italic">—</span>
-                          )}
-                        </td>
-
-                        {/* Estado */}
-                        <td className="text-center" style={{ padding: "2px 5px" }}>
-                          <span
-                            className="badge px-1.5 py-0.5 fw-semibold"
-                            style={{
-                              backgroundColor: esTerminada ? "#dcfce7" : esEnProceso ? "#fef3c7" : "#fee2e2",
-                              color: esTerminada ? "#15803d" : esEnProceso ? "#b45309" : "#b91c1c",
-                              border: `1px solid ${esTerminada ? "#86efac" : esEnProceso ? "#fde047" : "#fca5a5"}`,
-                              fontSize: "0.68rem",
-                              borderRadius: "4px",
-                            }}
-                          >
-                            {esTerminada ? "Terminada" : esEnProceso ? "En proceso" : "Pendiente"}
-                          </span>
-                        </td>
-
-                        {/* Acciones: ver la ficha y borrar */}
+                        {/* Detalle: abre la ficha */}
                         <td className="text-center" style={{ padding: "2px 4px" }}>
-                          <div className="d-inline-flex align-items-center gap-1">
-                            <Button
-                              variant="outline-dark"
-                              size="sm"
-                              className="p-0 d-inline-flex align-items-center justify-content-center rounded-2"
-                              style={{ width: "22px", height: "22px", fontSize: "0.72rem" }}
-                              onClick={() => abrirDetalle(t)}
-                              title="Ver ficha completa"
-                            >
-                              <i className="bi bi-eye"></i>
-                            </Button>
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              className="p-0 d-inline-flex align-items-center justify-content-center rounded-2"
-                              style={{ width: "22px", height: "22px", fontSize: "0.72rem" }}
-                              onClick={() => handleEliminarTrabajo(t._id)}
-                              disabled={sinEditar}
-                              title={sinEditar ? "Sin permiso para editar" : "Eliminar del historial"}
-                            >
-                              <i className="bi bi-trash3"></i>
-                            </Button>
-                          </div>
+                          <Button
+                            variant="outline-dark"
+                            size="sm"
+                            className="py-0 px-2 d-inline-flex align-items-center gap-1 rounded-2"
+                            style={{ fontSize: "0.68rem", height: "22px" }}
+                            onClick={() => abrirDetalle(t)}
+                          >
+                            <i className="bi bi-eye"></i>Ver
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -952,7 +1007,8 @@ function HistorialTractor() {
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4" style={{ backgroundColor: "#f8fafc" }}>
-          {trabajoSeleccionado && (
+          {trabajoSeleccionado?.manitou && <FichaManitou t={trabajoSeleccionado} />}
+          {trabajoSeleccionado && !trabajoSeleccionado.manitou && (
             <div>
               {/* Bloque Superior de Información */}
               <div className="bg-white p-3 rounded-3 border mb-3 shadow-sm">
@@ -1048,7 +1104,7 @@ function HistorialTractor() {
                   <i className="bi bi-tools me-1.5 text-success"></i>Detalle de Reparación Realizada / Avance
                 </h6>
                 <p className="text-secondary small mb-0" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                  {trabajoSeleccionado.reparacion || trabajoSeleccionado.descripcion || "Sin detalle registrado."}
+                  {avanceDe(trabajoSeleccionado) || "Sin avance registrado."}
                 </p>
               </div>
 
@@ -1117,6 +1173,23 @@ function HistorialTractor() {
           )}
         </Modal.Body>
         <Modal.Footer className="bg-light">
+          {/* Borrar va acá desde que la tabla quedó en cuatro columnas
+              (16/12/2026). Lo de la Manitou se borra en Reparaciones San Pablo. */}
+          {trabajoSeleccionado && !trabajoSeleccionado.manitou && (
+            <Button
+              variant="outline-danger"
+              size="sm"
+              className="rounded-3 px-3 me-auto d-inline-flex align-items-center gap-1"
+              onClick={() => {
+                setShowModal(false);
+                handleEliminarTrabajo(trabajoSeleccionado._id);
+              }}
+              disabled={sinEditar}
+              title={sinEditar ? "Sin permiso para editar" : "Eliminar del historial"}
+            >
+              <i className="bi bi-trash3"></i>Eliminar
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={() => setShowModal(false)} className="rounded-3 px-3">
             Cerrar
           </Button>

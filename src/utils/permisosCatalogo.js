@@ -16,6 +16,10 @@ import { PERMISOS, ROLES } from "./permisos";
  * cualquiera por error. La pantalla Roles los pinta para que se vean.
  */
 export const CATALOGO = [
+  // El Dashboard de la principal (16/12/2026; antes fijo para el superadmin).
+  // Solo se mira: cuenta "Ver". Nace solo con el superadmin.
+  { seccion: "Dashboard", clave: "dashboard.ver", label: "Dashboard", hoy: PERMISOS.comprasUsuarios, sensible: true },
+
   // Compras
   { seccion: "Compras", clave: "compras.pedidos", label: "Pedidos (Berdina y San Pablo)", hoy: PERMISOS.comprasGeneral },
   { seccion: "Compras", clave: "compras.pendientes", label: "Pendientes (Berdina y San Pablo)", hoy: PERMISOS.comprasGeneral },

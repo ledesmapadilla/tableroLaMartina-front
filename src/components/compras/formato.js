@@ -24,6 +24,9 @@ export const COLOR_NRO_SIMPLE = '#3730a3'
 // La S de los pedidos de servicio (B-045-S): naranja, para que se distinga
 // del número en bordó o índigo (03/11/2026).
 export const COLOR_SERVICIO = '#ea580c'
+// La RA de los pedidos de reparación anual (B-045-RA): violeta, como su
+// círculo en Nuevo pedido (16/12/2026).
+export const COLOR_REPARACION_ANUAL = '#7c3aed'
 
 export const th = {
   backgroundColor: BORDO,

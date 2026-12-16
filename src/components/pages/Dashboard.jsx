@@ -585,7 +585,7 @@ function DetallePedidos({ ver, lista, onHide }) {
               ) : (
                 pedidos.map((p) => (
                   <tr key={p.id}>
-                    <td style={{ ...tdCentro, fontWeight: 600, whiteSpace: "nowrap" }}>{fmtNro(p.nro, p.src, p.origen, p.servicio)}</td>
+                    <td style={{ ...tdCentro, fontWeight: 600, whiteSpace: "nowrap" }}>{fmtNro(p.nro, p.src, p.origen, p.servicio, p.reparacionAnual)}</td>
                     <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>
                       {p.fecha ? new Date(p.fecha).toLocaleDateString("es-AR", { timeZone: "UTC" }) : ""}
                     </td>
@@ -638,7 +638,15 @@ const CLAVE_CAMPO = { Berdina: "caspinchango", "San Pablo": "san-pablo" };
  * partes, horas y tareas que junta.
  */
 const claveFila = (f) => `${f.familia}|${f.unidad}`;
-function GraficoTareas({ titulo, familias, anio, cargando, compartidas }) {
+// El filtro de período de Producción (16/12/2026): el año o un mes de
+// certificación.
+const MESES_PRODUCCION = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+// "26/10" de una fecha del back (medianoche UTC).
+const diaMes = (f) => (f ? String(f).slice(0, 10).split("-").reverse().slice(0, 2).join("/") : "");
+function GraficoTareas({ titulo, familias, anio, cargando, compartidas, mes, periodo }) {
   const navigate = useNavigate();
   const sola = (f) => (compartidas?.has(claveFila(f)) ? 0 : 1);
   const filas = [...(familias || [])].sort(
@@ -652,6 +660,8 @@ function GraficoTareas({ titulo, familias, anio, cargando, compartidas }) {
     navigate(
       `/produccion/historial/${CLAVE_CAMPO[titulo]}?${new URLSearchParams({
         anio,
+        // El mes de certificación elegido en el Dashboard (16/12/2026).
+        ...(mes ? { mes } : {}),
         familia: f.familia,
         unidad: f.unidad,
         tareas: (f.tareaIds || []).join(","),
@@ -670,14 +680,19 @@ function GraficoTareas({ titulo, familias, anio, cargando, compartidas }) {
     >
       <div className="d-flex align-items-baseline gap-2 mb-1 pb-1 text-white" style={{ borderBottom: "2px solid #10b981" }}>
         <span style={{ fontSize: "1rem", fontWeight: 600 }}>{titulo}</span>
-        <span className="ms-auto" style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.7)" }}>
-          {anio}
+        <span
+          className="ms-auto"
+          style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.7)" }}
+          title={periodo ? "El corte de la certificación de este campo" : undefined}
+        >
+          {/* Con un mes, el corte de la certificación de este campo. */}
+          {mes && periodo ? `${diaMes(periodo.desde)} al ${diaMes(periodo.hasta)}` : anio}
         </span>
       </div>
       {cargando ? (
         aviso("Cargando…")
       ) : !filas.length ? (
-        aviso(`Sin partes cargados en ${anio}`)
+        aviso(`Sin partes cargados en ${mes ? `${MESES_PRODUCCION[mes - 1].toLowerCase()} de ` : ""}${anio}`)
       ) : (
         // Arriba y con separación fija (no repartidas): así la línea de cada
         // actividad cae a la misma altura en Berdina y en San Pablo.
@@ -689,7 +704,7 @@ function GraficoTareas({ titulo, familias, anio, cargando, compartidas }) {
               onClick={() => verHistorial(f)}
               className="dashboard-renglon d-flex align-items-center gap-2 border-0 rounded-2 px-1 text-start"
               style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.85)", background: "none", height: "18px", flexShrink: 0 }}
-              title={`${f.familia}: ${cantidadTexto(f.cantidad)} ${f.unidad.toLowerCase()} en ${f.partes} partes (${cantidadTexto(f.horas)} hs).${f.nodriza ? ` Promedio de nodriza (${cantidadTexto(f.nodriza)}) y pulverizadoras (${cantidadTexto(f.resto)}).` : ""} ${f.tareas.join(", ")}. Tocá para ver el historial.`}
+              title={`${f.familia}: ${cantidadTexto(f.cantidad)} ${f.unidad.toLowerCase()} en ${f.partes} partes (${cantidadTexto(f.horas)} hs).${f.familia === "Pulverizado" && f.unidad === "Tancadas" ? " Sin las tancadas de la nodriza." : ""} ${f.tareas.join(", ")}. Tocá para ver el historial.`}
             >
               <span className="text-truncate text-end flex-shrink-0" style={{ width: "34%" }}>
                 {f.familia}
@@ -758,7 +773,7 @@ const porcionTorta = (cx, cy, radio, a0, a1) => {
  * resultado a favor; las que dieron en contra van abajo, aparte. Sin plata
  * a la vista (10/12/2026): solo porcentajes.
  */
-function TortaContable({ titulo, tareas, meses, anio, cargando, avance }) {
+function TortaContable({ titulo, tareas, meses, anio, cargando, avance, mes, periodo }) {
   const [encima, setEncima] = useState(null);
   const lista = tareas || [];
   const aFavor = lista.filter((t) => t.resultado > 0.005).sort((a, b) => b.resultado - a.resultado);
@@ -842,13 +857,21 @@ function TortaContable({ titulo, tareas, meses, anio, cargando, avance }) {
       <div className="d-flex align-items-baseline gap-2 mb-1 pb-1 text-white" style={{ borderBottom: "2px solid #22d3ee" }}>
         <span style={{ fontSize: "1rem", fontWeight: 600 }}>{titulo}</span>
         <span className="ms-auto text-truncate" style={{ fontSize: "0.64rem", color: "rgba(255,255,255,0.7)" }}>
-          {cargando ? "" : `promedio de ${meses} ${meses === 1 ? "mes" : "meses"}`}
+          {/* Con un mes elegido (16/12/2026), el corte de la certificación de
+              este campo, como en Producción; si no, el promedio. */}
+          {cargando
+            ? ""
+            : mes
+              ? periodo
+                ? `${diaMes(periodo.desde)} al ${diaMes(periodo.hasta)}`
+                : `${MESES_PRODUCCION[mes - 1]} ${anio}`
+              : `promedio de ${meses} ${meses === 1 ? "mes" : "meses"}`}
         </span>
       </div>
       {cargando ? (
         aviso(avance?.total ? `Calculando los meses… ${avance.hechos}/${avance.total}` : "Cargando…")
       ) : !meses ? (
-        aviso(`Sin Excel de Citrusvil cargado en ${anio}`)
+        aviso(`Sin Excel de Citrusvil cargado en ${mes ? `${MESES_PRODUCCION[mes - 1].toLowerCase()} de ` : ""}${anio}`)
       ) : !aFavor.length ? (
         aviso("Ninguna tarea tuvo resultado a favor")
       ) : (
@@ -936,7 +959,7 @@ function TortaContable({ titulo, tareas, meses, anio, cargando, avance }) {
   );
 }
 
-function Parte({ parte, datos, mensual, lugar, activa, onAgrandar, onAchicar }) {
+function Parte({ parte, datos, mensual, lugar, activa, onAgrandar, onAchicar, mes, onMes }) {
   // El detalle abierto de un número de Compras: "hechos", "cerrados", etc.
   const [verDetalle, setVerDetalle] = useState(null);
   // Producción: las actividades (con su unidad) que tienen los dos campos.
@@ -1015,10 +1038,39 @@ function Parte({ parte, datos, mensual, lugar, activa, onAgrandar, onAchicar }) 
           {/* Contable dice qué muestra (10/12/2026). */}
           {parte.contable ? "Beneficio de cada tarea (facturación − personal − gasoil)" : parte.titulo}
         </span>
-        {/* Contable va sin cartel (10/12/2026): el título ya dice qué es. */}
-        {!parte.contable && (
+        {/* Producción y Contable: el período, el año o un mes de
+            certificación (16/12/2026). El clic no agranda ni achica la parte. */}
+        {(parte.produccion || parte.contable) && (
+          <select
+            value={mes ?? ""}
+            onChange={(e) => onMes(e.target.value ? Number(e.target.value) : null)}
+            onClick={(e) => e.stopPropagation()}
+            title="Período: el año o un mes de certificación"
+            className="ms-auto rounded-pill px-2"
+            style={{
+              fontSize: "0.7rem",
+              color: "#fff",
+              backgroundColor: "rgba(0, 0, 0, 0.25)",
+              border: "1px solid rgba(255,255,255,0.35)",
+              height: "22px",
+              cursor: "pointer",
+            }}
+          >
+            <option value="" style={{ color: "#1e293b" }}>
+              Todo {datos?.anio ?? ""}
+            </option>
+            {MESES_PRODUCCION.map((m, i) => (
+              <option key={m} value={i + 1} style={{ color: "#1e293b" }}>
+                {m}
+              </option>
+            ))}
+          </select>
+        )}
+        {/* Contable va sin cartel (10/12/2026): el título ya dice qué es. Con
+            un mes en Producción tampoco: cada campo muestra su corte. */}
+        {!parte.contable && !(parte.produccion && mes) && (
         <span
-          className="ms-auto px-2 rounded-pill"
+          className={`${parte.produccion ? "" : "ms-auto "}px-2 rounded-pill`}
           style={{ fontSize: "0.66rem", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.25)" }}
         >
           {parte.produccion
@@ -1040,8 +1092,8 @@ function Parte({ parte, datos, mensual, lugar, activa, onAgrandar, onAchicar }) 
         {/* Producción: Berdina y San Pablo, una al lado de la otra. */}
         {parte.produccion && (
           <div className="d-flex gap-2 flex-grow-1" style={{ minHeight: 0 }}>
-            <GraficoTareas titulo="Berdina" familias={datos?.berdina} anio={datos?.anio} cargando={!datos} compartidas={compartidas} />
-            <GraficoTareas titulo="San Pablo" familias={datos?.sanPablo} anio={datos?.anio} cargando={!datos} compartidas={compartidas} />
+            <GraficoTareas titulo="Berdina" familias={datos?.berdina} anio={datos?.anio} cargando={!datos} compartidas={compartidas} mes={mes} periodo={datos?.periodos?.berdina} />
+            <GraficoTareas titulo="San Pablo" familias={datos?.sanPablo} anio={datos?.anio} cargando={!datos} compartidas={compartidas} mes={mes} periodo={datos?.periodos?.sanPablo} />
           </div>
         )}
 
@@ -1057,6 +1109,8 @@ function Parte({ parte, datos, mensual, lugar, activa, onAgrandar, onAchicar }) 
                 anio={datos?.anio}
                 cargando={!datos?.[k]}
                 avance={datos?.avance}
+                mes={mes}
+                periodo={datos?.periodos?.[k]}
               />
             ))}
           </div>
@@ -1177,6 +1231,11 @@ export default function Dashboard() {
   const [mensual, setMensual] = useState(ultimoMensualMantenimiento);
   const [compras, setCompras] = useState(ultimoResumenCompras);
   const [produccion, setProduccion] = useState(ultimoResumenProduccion);
+  // El período de Producción (16/12/2026): null es el año; si no, el mes de
+  // certificación (1 a 12) del año elegido.
+  const [mesProduccion, setMesProduccion] = useState(null);
+  // Lo mismo para Contable, aparte (16/12/2026).
+  const [mesContable, setMesContable] = useState(null);
   // Contable tarda (calcula mes por mes): mientras, lleva { avance }.
   const [contable, setContable] = useState(ultimoResumenContable);
   // La parte agrandada en el centro (10/12/2026). Se agranda con un clic en
@@ -1236,21 +1295,38 @@ export default function Dashboard() {
   useEffect(() => {
     let vigente = true;
     cargarResumenCompras(anio).then((d) => vigente && d && setCompras(d));
-    cargarResumenProduccion(anio).then((d) => vigente && setProduccion(d || { anio, berdina: [], sanPablo: [] }));
-    // Lo guardado del año en curso se ve al instante; se recalcula por detrás
-    // solo si tiene más de 10 minutos (ver resumenContable.js).
-    // Se corta al salir del dashboard o cambiar de año (11/12/2026).
-    cargarResumenContable(
-      anio,
-      (hechos, total) => setContable((prev) => (vigente && !prev?.berdina ? { anio, avance: { hechos, total } } : prev)),
-      () => !vigente
-    ).then((d) => vigente && setContable(d || { anio, meses: 0, berdina: [], sanPablo: [] }));
     // Un año sin datos vuelve vacío: el gráfico dice que no hay services.
     cargarMensualMantenimiento(anio).then((d) => vigente && setMensual(d || {}));
     return () => {
       vigente = false;
     };
   }, [anio]);
+  // Contable va aparte: además del año, cambia con el mes (16/12/2026).
+  useEffect(() => {
+    let vigente = true;
+    // Lo guardado del año en curso se ve al instante; se recalcula por detrás
+    // solo si tiene más de 10 minutos (ver resumenContable.js).
+    // Se corta al salir del dashboard o cambiar de año o de mes (11/12/2026).
+    cargarResumenContable(
+      anio,
+      (hechos, total) => setContable((prev) => (vigente && !prev?.berdina ? { anio, avance: { hechos, total } } : prev)),
+      () => !vigente,
+      mesContable
+    ).then((d) => vigente && setContable(d || { anio, mes: mesContable, meses: 0, berdina: [], sanPablo: [] }));
+    return () => {
+      vigente = false;
+    };
+  }, [anio, mesContable]);
+  // Producción va aparte: además del año, cambia con el mes.
+  useEffect(() => {
+    let vigente = true;
+    cargarResumenProduccion(anio, mesProduccion).then(
+      (d) => vigente && setProduccion(d || { anio, mes: mesProduccion, berdina: [], sanPablo: [] })
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [anio, mesProduccion]);
 
   return (
     <div
@@ -1290,6 +1366,17 @@ export default function Dashboard() {
               p.id === "mantenimiento" ? mantenimiento : p.id === "compras" ? compras : p.id === "produccion" ? produccion : p.id === "contable" ? contable : null
             }
             mensual={p.id === "mantenimiento" ? mensual : null}
+            mes={p.id === "produccion" ? mesProduccion : p.id === "contable" ? mesContable : undefined}
+            onMes={(m) => {
+              // Mientras llega el período nuevo, los gráficos dicen "Cargando…".
+              if (p.id === "contable") {
+                setContable(null);
+                setMesContable(m);
+              } else {
+                setProduccion(null);
+                setMesProduccion(m);
+              }
+            }}
           />
         ))}
       </div>

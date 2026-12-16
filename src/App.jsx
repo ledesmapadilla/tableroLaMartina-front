@@ -281,8 +281,8 @@ function LayoutDesktop() {
               <Route path="/" element={<PaginaPrincipal />} />
               <Route path="/inicio" element={<Inicio />} />
               {/* El dashboard de las cuatro secciones (30/11/2026): botón al lado de Altas.
-                  Solo el superadmin; los demás vuelven a la principal. */}
-              <Route path="/dashboard" element={<RutaProtegida roles={["superadmin"]}><Dashboard /></RutaProtegida>} />
+                  Desde el 16/12/2026 lo da la tabla de Roles (dashboard.ver, en reglaDeRuta). */}
+              <Route path="/dashboard" element={<RutaProtegida><Dashboard /></RutaProtegida>} />
               {/* ── Compras ──
                   Se unificó con el Tablero el 06/09/2026. Trae su propio
                   login con roles; el resto del proyecto sigue abierto hasta

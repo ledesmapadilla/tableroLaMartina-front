@@ -4,6 +4,7 @@ import { Container, Card, Form, Button, Row, Col, Badge, Table, Modal } from "re
 import Swal from "sweetalert2";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
+import { avanceCamionetaDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
 
 // Formateo seguro de fechas sin desfase horario UTC
@@ -126,6 +127,17 @@ function ReparacionesCamioneta() {
 
   // Guardar tarea en backend con SweetAlert2
   const handleGuardarTarea = async (tarea) => {
+    // La fecha del avance es obligatoria (16/12/2026): arranca vacía.
+    if (!tarea.fechaAvance) {
+      Swal.fire({
+        icon: "warning",
+        title: "Falta la fecha",
+        text: "Cargá la fecha antes de guardar.",
+        width: "320px",
+        confirmButtonColor: "#1e293b",
+      });
+      return;
+    }
     setGuardandoId(tarea._id);
     try {
       // Formateo seguro de fecha a mediodía para evitar cualquier corrimiento UTC
@@ -136,6 +148,8 @@ function ReparacionesCamioneta() {
       const payload = {
         ...tarea,
         fecha: fechaLimpia,
+        fechaAvance: `${String(tarea.fechaAvance).split("T")[0]}T12:00:00.000Z`,
+        avance: avanceCamionetaDe(tarea),
       };
 
       const res = await fetch(`/api/trabajos-camioneta/${tarea._id}`, {
@@ -766,24 +780,25 @@ function ReparacionesCamioneta() {
             <Row className="g-3 mb-3">
               <Col md={tareaSeleccionada.taller === "Tercero" ? 2 : 2}>
                 <Form.Group>
-                  <Form.Label className="fw-semibold text-dark small mb-1">Fecha</Form.Label>
+                  {/* La fecha del avance (16/12/2026): vacía hasta que se carga, y
+                      obligatoria para guardar. La del reporte no se toca acá. */}
+                  <Form.Label className="fw-semibold text-dark small mb-1">
+                    Fecha <span className="text-danger">*</span>
+                  </Form.Label>
                   <Form.Control
                     type="date"
                     max={hoyStr()}
+                    required
                     value={
-                      tareaSeleccionada.fecha
-                        ? typeof tareaSeleccionada.fecha === "string"
-                          ? tareaSeleccionada.fecha.split("T")[0]
-                          : new Date(tareaSeleccionada.fecha).toISOString().split("T")[0]
+                      tareaSeleccionada.fechaAvance
+                        ? typeof tareaSeleccionada.fechaAvance === "string"
+                          ? tareaSeleccionada.fechaAvance.split("T")[0]
+                          : new Date(tareaSeleccionada.fechaAvance).toISOString().split("T")[0]
                         : ""
                     }
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val && val > hoyStr()) {
-                        handleUpdateTarea(tareaSeleccionada._id, "fecha", hoyStr());
-                      } else {
-                        handleUpdateTarea(tareaSeleccionada._id, "fecha", val);
-                      }
+                      handleUpdateTarea(tareaSeleccionada._id, "fechaAvance", val && val > hoyStr() ? hoyStr() : val);
                     }}
                     className="rounded-3 form-control-sm"
                     style={{ fontSize: "0.85rem", height: "36px" }}
@@ -906,8 +921,9 @@ function ReparacionesCamioneta() {
               <Form.Control
                 as="textarea"
                 rows={2}
-                value={tareaSeleccionada.reparacion || ""}
-                onChange={(e) => handleUpdateTarea(tareaSeleccionada._id, "reparacion", e.target.value)}
+                // Vacío la primera vez; después, lo guardado (16/12/2026).
+                value={avanceCamionetaDe(tareaSeleccionada)}
+                onChange={(e) => handleUpdateTarea(tareaSeleccionada._id, "avance", e.target.value)}
                 placeholder="Trabajo a realizar o avance de la reparación..."
                 className="rounded-3"
                 style={{ fontSize: "0.86rem" }}

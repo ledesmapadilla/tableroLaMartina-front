@@ -11,6 +11,9 @@ import { GRUPO } from "./permisosCatalogo";
  * las OP y Usuarios y Roles, que son solo del superadmin por su cuenta.
  */
 const REGLAS = [
+  // El Dashboard (16/12/2026), en la tabla de Roles.
+  [/^\/dashboard/, "dashboard.ver"],
+
   // ── Compras ──
   [/^\/compras\/(berdina|sanpablo)\/pedidos\/nuevo/, "compras.pedidos", "editar"],
   [/^\/compras\/(berdina|sanpablo)\/pedidos/, "compras.pedidos"],

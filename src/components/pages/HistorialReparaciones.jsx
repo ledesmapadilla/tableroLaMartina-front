@@ -5,6 +5,7 @@ import { nuevoWorkbook } from "../../helpers/excel";
 import Swal from "sweetalert2";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
+import { avanceCamionetaDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
 
 // Formateo seguro de fechas sin desfase horario UTC
@@ -1044,10 +1045,9 @@ function HistorialReparaciones() {
                   className="p-2.5 rounded-3 bg-light text-dark"
                   style={{ fontSize: "0.88rem", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
                 >
-                  {trabajoSeleccionado.reparacion ||
-                    trabajoSeleccionado.descripcion || (
-                      <span className="text-muted fst-italic">Sin detalle de reparación asentado.</span>
-                    )}
+                  {avanceCamionetaDe(trabajoSeleccionado) || (
+                    <span className="text-muted fst-italic">Sin avance asentado.</span>
+                  )}
                 </div>
               </Card>
 

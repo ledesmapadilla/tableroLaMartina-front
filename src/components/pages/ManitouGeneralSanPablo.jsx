@@ -327,6 +327,14 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
   // Filtro por estado del modal (20/10/2026): quedan los repuestos de ese
   // estado y se va la tarea que se queda sin ninguno. El Excel lo sigue.
   const [filtroEstadoRepuesto, setFiltroEstadoRepuesto] = useState("Todos");
+  // Nuevo repuesto/servicio desde el modal (16/12/2026): se elige el sistema y
+  // la tarea, y se va a su hoja, donde se carga. Queda solo en esta unidad.
+  const [nuevoRepuesto, setNuevoRepuesto] = useState(null); // null | { sistema, fila }
+  const tareasParaNuevo = nuevoRepuesto?.sistema
+    ? (filasDeSistema(nuevoRepuesto.sistema) || []).filter((f) => !f.no_aplica)
+    : [];
+  const irANuevoRepuesto = () =>
+    navigate(`${raiz}/${unidad}/${nuevoRepuesto.sistema}/${nuevoRepuesto.fila}`);
   const repuestosFiltrados =
     filtroEstadoRepuesto === "Todos"
       ? tareasRepuestos
@@ -335,7 +343,7 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
           .filter((t) => t.repuestos.length > 0);
   const exportarRepuestos = () =>
     exportarRepuestosManitou({
-      titulo: `Repuestos — ${familia.nombre} ${nombreUnidad} — Cosecha ${param}`,
+      titulo: `Repuestos/servicio — ${familia.nombre} ${nombreUnidad} — Cosecha ${param}`,
       archivo: `sanpablo_${familia.id}_repuestos_${nombreUnidad}_${param}_${new Date().toISOString().slice(0, 10)}.xlsx`,
       tareas: repuestosFiltrados,
     });
@@ -757,7 +765,10 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
   const modalRepuestos = (
     <Modal
       show={verRepuestos}
-      onHide={() => setVerRepuestos(false)}
+      onHide={() => {
+        setVerRepuestos(false);
+        setNuevoRepuesto(null);
+      }}
       centered
       size="lg"
       scrollable
@@ -776,7 +787,7 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
       >
         <Modal.Title className="fs-6 fw-normal d-flex align-items-center gap-2 text-white">
           <i className="bi bi-gear-fill"></i>
-          <span>Repuestos · {familia.nombre} {nombreUnidad}</span>
+          <span>Repuestos/servicio · {familia.nombre} {nombreUnidad}</span>
         </Modal.Title>
       </Modal.Header>
       <Modal.Body className="p-3">
@@ -823,6 +834,17 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
           </div>
           <Button
             size="sm"
+            onClick={() => setNuevoRepuesto(nuevoRepuesto ? null : { sistema: "", fila: "" })}
+            disabled={sinEditar}
+            className="rounded-3 px-3 py-1 shadow-sm d-flex align-items-center gap-1 flex-shrink-0"
+            style={{ backgroundColor: COLOR, borderColor: COLOR, fontSize: "0.78rem", fontWeight: 600 }}
+            title={sinEditar ? "Sin permiso para editar" : `Cargar un repuesto o servicio solo en esta ${familia.nombre}`}
+          >
+            <i className="bi bi-plus-lg"></i>
+            <span>Nuevo repuesto/servicio</span>
+          </Button>
+          <Button
+            size="sm"
             onClick={exportarRepuestos}
             disabled={repuestosFiltrados.length === 0}
             className="rounded-3 px-3 py-1 shadow-sm d-flex align-items-center gap-1 flex-shrink-0"
@@ -833,9 +855,75 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
             <span>Excel</span>
           </Button>
         </div>
+        {/* Dónde va el nuevo: sistema y tarea; Ir abre su hoja. */}
+        {nuevoRepuesto && (
+          <div
+            className="d-flex align-items-end gap-2 flex-wrap mb-2 p-2 rounded-3"
+            style={{ backgroundColor: "#f1f5f9", border: "1px solid #cbd5e1" }}
+          >
+            <div>
+              <div className="fw-bold text-dark" style={{ fontSize: "0.72rem" }}>
+                Sistema
+              </div>
+              <Form.Select
+                size="sm"
+                value={nuevoRepuesto.sistema}
+                onChange={(e) => setNuevoRepuesto({ sistema: e.target.value, fila: "" })}
+                className="rounded-3"
+                style={{ fontSize: "0.78rem", width: "190px" }}
+              >
+                <option value="">Elegí el sistema</option>
+                {SISTEMAS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.titulo}
+                  </option>
+                ))}
+              </Form.Select>
+            </div>
+            <div className="flex-grow-1" style={{ minWidth: "220px" }}>
+              <div className="fw-bold text-dark" style={{ fontSize: "0.72rem" }}>
+                Tarea
+              </div>
+              <Form.Select
+                size="sm"
+                value={nuevoRepuesto.fila}
+                onChange={(e) => setNuevoRepuesto({ ...nuevoRepuesto, fila: e.target.value })}
+                disabled={!nuevoRepuesto.sistema}
+                className="rounded-3"
+                style={{ fontSize: "0.78rem" }}
+              >
+                <option value="">{nuevoRepuesto.sistema ? "Elegí la tarea" : "Primero el sistema"}</option>
+                {tareasParaNuevo.map((f) => (
+                  <option key={f._id} value={f._id}>
+                    {f.item}
+                  </option>
+                ))}
+              </Form.Select>
+            </div>
+            <Button
+              size="sm"
+              onClick={irANuevoRepuesto}
+              disabled={!nuevoRepuesto.fila}
+              className="rounded-3 px-3 py-1 d-flex align-items-center gap-1"
+              style={{ backgroundColor: "#15803d", borderColor: "#15803d", fontSize: "0.78rem", fontWeight: 600 }}
+              title="Abrir la hoja de esa tarea para cargarlo"
+            >
+              <span>Cargar</span>
+              <i className="bi bi-arrow-right"></i>
+            </Button>
+            <button
+              type="button"
+              onClick={() => setNuevoRepuesto(null)}
+              className="btn btn-link btn-sm p-0 text-secondary"
+              style={{ fontSize: "0.74rem" }}
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
         {repuestosFiltrados.length === 0 ? (
           <div className="text-center text-muted py-4" style={{ fontSize: "0.85rem" }}>
-            {tareasRepuestos.length === 0 ? "No hay repuestos cargados." : `No hay repuestos en "${filtroEstadoRepuesto}".`}
+            {tareasRepuestos.length === 0 ? "No hay repuestos/servicio cargados." : `No hay repuestos/servicio en "${filtroEstadoRepuesto}".`}
           </div>
         ) : (
           <div className="rounded-3 bg-white" style={{ border: "1px solid #cbd5e1", overflow: "hidden" }}>
@@ -969,10 +1057,10 @@ function ManitouGeneralSanPablo({ familia = FAMILIA_MANITOU }) {
                     disabled={!datos}
                     className="btn btn-sm rounded-3 px-2 py-0 d-flex align-items-center gap-1"
                     style={{ height: "26px", fontSize: "0.74rem", fontWeight: 600, backgroundColor: COLOR, borderColor: COLOR, color: "#fff" }}
-                    title={`Todos los repuestos de la ${familia.nombre}, por tarea`}
+                    title={`Todos los repuestos/servicio de la ${familia.nombre}, por tarea`}
                   >
                     <i className="bi bi-gear-fill"></i>
-                    <span>Repuestos</span>
+                    <span>Repuestos/servicio</span>
                   </button>
                   </div>
                   <FiltroChequeoManitou valor={filtro} onChange={setFiltro} className="" />

@@ -7,6 +7,7 @@ import LogoNavbar from "../shared/LogoNavbar";
 import { guardarConReglaHorometro } from "../../utils/horometro";
 import { CATEGORIAS_TRACTOR } from "../../utils/categoriasTractor";
 import { usePermisos } from "../../context/permisos";
+import { avanceDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
 
 // Formateo seguro de fechas sin desfase horario UTC
@@ -135,6 +136,17 @@ function TareasTractorNueva() {
 
   // Guardar tarea en backend con SweetAlert2
   const handleGuardarTarea = async (tarea) => {
+    // La fecha del avance es obligatoria (16/12/2026): arranca vacía.
+    if (!tarea.fechaAvance) {
+      Swal.fire({
+        icon: "warning",
+        title: "Falta la fecha",
+        text: "Cargá la fecha antes de guardar.",
+        width: "320px",
+        confirmButtonColor: "#1e293b",
+      });
+      return;
+    }
     setGuardandoId(tarea._id);
     const tractorEstabaParado =
       Boolean(tarea.maquinaParada) ||
@@ -143,17 +155,21 @@ function TareasTractorNueva() {
     try {
       const fechaLimpia = `${(tarea.fecha ? String(tarea.fecha).split("T")[0] : hoyStr())}T12:00:00.000Z`;
 
+      const fechaAvance = `${String(tarea.fechaAvance).split("T")[0]}T12:00:00.000Z`;
       const payload = {
         ...tarea,
         tractor: tractorId,
         fecha: fechaLimpia,
+        fechaAvance,
+        avance: avanceDe(tarea),
         taller: tarea.taller || "Taller Propio",
         nombreTaller: tarea.taller === "Tercero" ? (tarea.nombreTaller || "").trim() : "",
       };
 
       const { ok, cuerpo, cancelado } = await guardarConReglaHorometro({
         tractor: tractorId,
-        fecha: fechaLimpia,
+        // El horómetro se lee el día del avance (16/12/2026).
+        fecha: fechaAvance,
         enviar: ({ sinHorometro }) =>
           fetch(`/api/trabajos-tractor/${tarea._id}`, {
             method: "PUT",
@@ -829,24 +845,25 @@ function TareasTractorNueva() {
             <Row className="g-3 mb-3">
               <Col md={tareaSeleccionada.taller === "Tercero" ? 2 : 2}>
                 <Form.Group>
-                  <Form.Label className="fw-semibold text-dark small mb-1">Fecha</Form.Label>
+                  {/* La fecha del avance (16/12/2026): vacía hasta que se carga, y
+                      obligatoria para guardar. La del reporte queda arriba. */}
+                  <Form.Label className="fw-semibold text-dark small mb-1">
+                    Fecha <span className="text-danger">*</span>
+                  </Form.Label>
                   <Form.Control
                     type="date"
                     max={hoyStr()}
+                    required
                     value={
-                      tareaSeleccionada.fecha
-                        ? typeof tareaSeleccionada.fecha === "string"
-                          ? tareaSeleccionada.fecha.split("T")[0]
-                          : new Date(tareaSeleccionada.fecha).toISOString().split("T")[0]
-                        : hoyStr()
+                      tareaSeleccionada.fechaAvance
+                        ? typeof tareaSeleccionada.fechaAvance === "string"
+                          ? tareaSeleccionada.fechaAvance.split("T")[0]
+                          : new Date(tareaSeleccionada.fechaAvance).toISOString().split("T")[0]
+                        : ""
                     }
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val && val > hoyStr()) {
-                        handleUpdateTarea(tareaSeleccionada._id, "fecha", hoyStr());
-                      } else {
-                        handleUpdateTarea(tareaSeleccionada._id, "fecha", val || hoyStr());
-                      }
+                      handleUpdateTarea(tareaSeleccionada._id, "fechaAvance", val && val > hoyStr() ? hoyStr() : val);
                     }}
                     className="rounded-3 form-control-sm"
                     style={{ fontSize: "0.85rem", height: "36px" }}
@@ -966,14 +983,9 @@ function TareasTractorNueva() {
               <Form.Control
                 as="textarea"
                 rows={3}
-                value={tareaSeleccionada.descripcion || tareaSeleccionada.reparacion || ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  handleUpdateTarea(tareaSeleccionada._id, "descripcion", val);
-                  if (!tareaSeleccionada.reparacion) {
-                    handleUpdateTarea(tareaSeleccionada._id, "reparacion", val);
-                  }
-                }}
+                // Vacío la primera vez; después, lo guardado (16/12/2026).
+                value={avanceDe(tareaSeleccionada)}
+                onChange={(e) => handleUpdateTarea(tareaSeleccionada._id, "avance", e.target.value)}
                 placeholder="Trabajo a realizar o avance de la reparación..."
                 className="rounded-3"
                 style={{ fontSize: "0.86rem" }}

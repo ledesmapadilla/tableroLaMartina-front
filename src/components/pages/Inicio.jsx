@@ -12,7 +12,6 @@ const secciones = [
   {
     id: "camionetas",
     titulo: "Camionetas",
-    subtitulo: "Flota, checklist, services y reparaciones",
     ruta: "/camionetas",
     permiso: GRUPO.camionetas,
     bg: "linear-gradient(135deg, #1e293b 0%, #334155 100%)",
@@ -22,8 +21,7 @@ const secciones = [
   },
   {
     id: "tractores",
-    titulo: "Tractores",
-    subtitulo: "Maquinaria agrícola, grupos y mantenimiento",
+    titulo: "Tractores/Manitous",
     ruta: "/tractores",
     permiso: GRUPO.tractores,
     bg: "linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%)",
@@ -34,7 +32,6 @@ const secciones = [
   {
     id: "sanpablo",
     titulo: "Reparaciones San Pablo",
-    subtitulo: "Taller interno y registro de tareas Base San Pablo",
     ruta: "/reparaciones/sanpablo",
     bg: "linear-gradient(135deg, #78350f 0%, #92400e 100%)",
     hoverBg: "linear-gradient(135deg, #451a03 0%, #78350f 100%)",
@@ -44,7 +41,6 @@ const secciones = [
   {
     id: "colectivo",
     titulo: "Colectivos",
-    subtitulo: "Preventivo y reparaciones de los colectivos",
     ruta: "/colectivo",
     permiso: GRUPO.colectivos,
     bg: "linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)",
@@ -188,10 +184,13 @@ function Inicio() {
                   {/* Título */}
                   <h3 className="h4 fw-bold mb-2 text-white">{s.titulo}</h3>
 
-                  {/* Subtítulo */}
-                  <p className="small mb-0 text-light opacity-75 px-2" style={{ fontSize: "0.8rem" }}>
-                    {s.subtitulo}
-                  </p>
+                  {/* Subtítulo: solo si tiene (16/12/2026: las cuatro de
+                      mantenimiento van solo con el título). */}
+                  {s.subtitulo && (
+                    <p className="small mb-0 text-light opacity-75 px-2" style={{ fontSize: "0.8rem" }}>
+                      {s.subtitulo}
+                    </p>
+                  )}
                 </div>
               );
             })}

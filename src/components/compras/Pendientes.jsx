@@ -18,8 +18,8 @@ import {
   CeldaOP,
 } from './estilos'
 import { useProveedorDeOP } from './proveedorOP'
-import { fmtNro as fmtNroPedido } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import { fmtNro as fmtNroPedido, tipoPedido } from './nroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 const URGENCIAS = ['Baja', 'Media', 'Alta', 'Crítica']
 // Los grupos salen del catálogo de equipos (utils/equipos.js).
@@ -31,7 +31,7 @@ const ESTADOS_VISIBLES = new Set(['Pedido', 'En analisis', 'Para analisis', 'Par
 
 export default function Pendientes({ taller }) {
   const navigate = useNavigate()
-  const fmtNro = (n, origen, servicio) => fmtNroPedido(n, taller, origen, servicio)
+  const fmtNro = (n, origen, servicio, anual) => fmtNroPedido(n, taller, origen, servicio, anual)
   const apiBase = `/${taller}/pedidos`
   const titulo = taller === 'berdina' ? 'Berdina' : 'San Pablo'
 
@@ -58,7 +58,7 @@ export default function Pendientes({ taller }) {
   )
 
   const lista = items.filter(item => {
-    if (filtros.nro     && !fmtNro(item.nro_pedido, item.origen, item.servicio).includes(filtros.nro.toUpperCase())) return false
+    if (filtros.nro     && !fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual).includes(filtros.nro.toUpperCase())) return false
     if (filtros.fecha   && item.fecha?.slice(0, 10) !== filtros.fecha) return false
     if (filtros.cc      && !item.cc?.toLowerCase().includes(filtros.cc.toLowerCase())) return false
     if (filtros.repuesto && !item.nombre_repuesto?.toLowerCase().includes(filtros.repuesto.toLowerCase())) return false
@@ -86,6 +86,8 @@ export default function Pendientes({ taller }) {
     nro_pedido:      items[0].nro_pedido,
     origen:          items[0].origen,
     servicio:        items[0].servicio,
+    reparacionAnual: items[0].reparacionAnual,
+    anioReparacion: items[0].anioReparacion,
     fecha:           items[0].fecha,
     cc:              colapsar(uniq(items.map(i => i.cc))),
     nombre_repuesto: colapsar(uniq(items.map(i => i.nombre_repuesto))),
@@ -147,7 +149,7 @@ export default function Pendientes({ taller }) {
 
   const verDetalle = (item) =>
     verDetallePedido({
-      titulo: `Pedido ${fmtNro(item.nro_pedido, item.origen, item.servicio)}`,
+      titulo: `Pedido ${fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)}${tipoPedido(item.servicio, item.reparacionAnual, item.anioReparacion)}`,
       items: item._items,
       conDescripcion: false,
     })
@@ -207,7 +209,7 @@ export default function Pendientes({ taller }) {
       { titulo: "O.P.", ancho: 12 },
     ],
       filas: lista.map((item) => [
-      fmtNro(item.nro_pedido, item.origen, item.servicio),
+      fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual),
       item.fecha?.slice(0, 10).split("-").reverse().join("/"),
       item.cc || "",
       item.nombre_repuesto,
@@ -252,7 +254,9 @@ export default function Pendientes({ taller }) {
         style={{ maxWidth: '1120px', width: '100%', margin: '0 auto', overflow: 'hidden' }}
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
-        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap" style={{ position: 'relative' }}>
+          {/* Qué significan la S y la RA del número, al medio (16/12/2026). */}
+          <ReferenciaMarcas style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             Pendientes
           </span>
@@ -349,9 +353,9 @@ export default function Pendientes({ taller }) {
                         }}
                       >
                         {item._anidada ? (
-                          <span style={{ color: '#94a3b8' }}>↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio)} /></span>
+                          <span style={{ color: '#94a3b8' }}>↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)} /></span>
                         ) : (
-                          <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio)} />
+                          <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)} />
                         )}
                         {item._agrupado && item._count > 1 && (
                           <OjoPedido abierto={abiertos.has(item._key)} onClick={() => alternarAbierto(item._key)} />

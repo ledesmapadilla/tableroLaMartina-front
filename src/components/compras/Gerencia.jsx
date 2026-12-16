@@ -12,8 +12,8 @@ import { api } from '../../services/api'
 import { usePermisos } from '../../context/permisos'
 import { useAuth } from '../../context/AuthContext'
 import { sePuedeApurarFila, sePuedeApurar, apuroDeLaFila, itemsDeLaFila, cuando } from './apuro'
-import { fmtNro } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import { fmtNro, tipoPedido } from './nroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 const fmtPrecio = (n) =>
   n != null && n !== '' && !isNaN(n)
@@ -110,7 +110,7 @@ export default function Gerencia() {
       const agrupado = Object.values(
         todos.reduce((acc, item) => {
           const key = `${item._src}-${item.nro_pedido}`
-          if (!acc[key]) acc[key] = { _src: item._src, nro_pedido: item.nro_pedido, origen: item.origen, servicio: item.servicio, fecha: item.fecha, items: [] }
+          if (!acc[key]) acc[key] = { _src: item._src, nro_pedido: item.nro_pedido, origen: item.origen, servicio: item.servicio, reparacionAnual: item.reparacionAnual, anioReparacion: item.anioReparacion, fecha: item.fecha, items: [] }
           acc[key].items.push(item)
           return acc
         }, {})
@@ -200,7 +200,7 @@ export default function Gerencia() {
       .join('')
 
     Swal.fire({
-      title: `Pedido ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)}`,
+      title: `Pedido ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)}${tipoPedido(grupo.servicio, grupo.reparacionAnual, grupo.anioReparacion)}`,
       html: `<div style="max-height:65vh;overflow:auto">${fichas}</div>`,
       width: 360,
       padding: '0.9rem',
@@ -305,7 +305,7 @@ export default function Gerencia() {
       )
       // Una tabla por ítem; con varios, cada una lleva el nombre del repuesto.
       verHistorialPedido({
-        titulo: `Historial · ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)}`,
+        titulo: `Historial · ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)}`,
         secciones: historiales.map(({ item, hist }) => ({
           subtitulo: grupo.items.length > 1 ? item.nombre_repuesto : '',
           historial: conCreacion(hist, { fecha: grupo.fecha, solicita: item.solicita }),
@@ -329,7 +329,7 @@ export default function Gerencia() {
    */
   const decidir = async (grupo, accion) => {
     const a = ACCIONES[accion]
-    const nro = fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)
+    const nro = fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)
     const varios = grupo.items.length > 1
 
     const lista = grupo.items
@@ -498,6 +498,8 @@ export default function Gerencia() {
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
         <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
+          {/* Qué significan la S y la RA: en el celular va en su propia fila, debajo del título (order la manda al final) (16/12/2026). */}
+          <ReferenciaMarcas style={{ order: 1, width: '100%', justifyContent: 'center', flexWrap: 'wrap', rowGap: '2px' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             Para autorizar
           </span>
@@ -581,7 +583,7 @@ export default function Gerencia() {
                             }}
                             title="Ver el detalle del pedido"
                           >
-                            <NumeroPedido texto={fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)} />
+                            <NumeroPedido texto={fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)} />
                           </button>
                           {campana(grupo)}
                         </div>

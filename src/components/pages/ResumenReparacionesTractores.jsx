@@ -7,6 +7,7 @@ import TractorIcon from "../shared/TractorIcon";
 import LogoNavbar from "../shared/LogoNavbar";
 import { CATEGORIA_COLORES, opcionesFiltroCategoria } from "../../utils/categoriasTractor";
 import { usePermisos } from "../../context/permisos";
+import { avanceDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
 
 // Formateo seguro de fechas sin desfase horario UTC
@@ -83,7 +84,8 @@ function ResumenReparacionesTractores() {
 
   // Filtros
   const [busqueda, setBusqueda] = useState("");
-  const [filtroTractor, setFiltroTractor] = useState("Todos");
+  // CC (16/12/2026): se escribe y filtra mientras se tipea; vacío no filtra.
+  const [filtroTractor, setFiltroTractor] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("Todas");
   const opcionesCategoria = useMemo(() => opcionesFiltroCategoria(trabajos), [trabajos]);
   const [filtroTaller, setFiltroTaller] = useState("Todos");
@@ -140,32 +142,18 @@ function ResumenReparacionesTractores() {
     return Boolean(t.maquinaParada || (id && paradosIds.has(id)));
   };
 
-  // Lista de tractores (CC) para el filtro
-  const listaTractores = useMemo(() => {
-    const setCC = new Set();
-    const tracsFiltrados = esModoGrupo
-      ? tractores.filter((t) => Number(t.gruppo) === Number(grupoId))
-      : tractores;
-
-    tracsFiltrados.forEach((t) => {
-      if (t.cc) {
-        const clean = String(t.cc).replace(/^cc\s*/i, "").trim();
-        if (clean) setCC.add(clean);
-      }
-    });
-
-    trabajos.forEach((t) => {
-      const tractorInfo = getTractorInfo(t);
-      if (esModoGrupo && Number(tractorInfo.grupoNum) !== Number(grupoId)) return;
-      if (tractorInfo.cleanCC && tractorInfo.cleanCC !== "—") {
-        setCC.add(tractorInfo.cleanCC);
-      }
-    });
-
-    return Array.from(setCC)
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
-      .map((clean) => ({ clean, label: `CC ${clean}` }));
-  }, [tractores, trabajos, esModoGrupo, grupoId]);
+  // Los CC para las alternativas del filtro (16/12/2026): los de los trabajos
+  // (del grupo, si se ve uno), ordenados por número.
+  const opcionesCC = useMemo(() => {
+    const ccs = new Set();
+    for (const t of trabajos) {
+      const info = getTractorInfo(t);
+      if (esModoGrupo && Number(info.grupoNum) !== Number(grupoId)) continue;
+      if (info.cleanCC && info.cleanCC !== "—") ccs.add(String(info.cleanCC));
+    }
+    return [...ccs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trabajos, tractores, esModoGrupo, grupoId]);
 
   // Filtrado y Ordenamiento: Por Tractor (CC) y dentro de cada tractor por Fecha descendente
   const trabajosFiltrados = useMemo(() => {
@@ -179,8 +167,9 @@ function ResumenReparacionesTractores() {
         }
 
         // Filtro por Tractor
-        if (filtroTractor !== "Todos") {
-          if (tractorInfo.cleanCC !== filtroTractor) return false;
+        if (filtroTractor.trim()) {
+          const q = filtroTractor.trim().toLowerCase().replace(/^cc\s*/, "");
+          if (!String(tractorInfo.cleanCC || "").toLowerCase().includes(q)) return false;
         }
 
         // Filtro por Estado
@@ -652,13 +641,12 @@ function ResumenReparacionesTractores() {
         </div>
 
         {/* Barra de Filtros */}
-        <Card
-          className="shadow-sm border-0 rounded-3 px-3 py-2 bg-white"
-          style={{ marginBottom: "18px" }}
-        >
-          <div className="d-flex align-items-center justify-content-between w-100 flex-nowrap gap-3">
+        {/* Como la barra de Producción (16/12/2026): p-2 y los filtros en fila
+            con gap-3, cada uno de su ancho. */}
+        <Card className="mb-3 p-2 shadow-sm border-0 rounded-3 bg-white">
+          <div className="d-flex align-items-center gap-3 flex-wrap">
             {/* Buscador de Texto */}
-            <div style={{ width: "260px" }}>
+            <div style={{ width: "210px" }}>
               <div className="input-group input-group-sm">
                 <span
                   className="input-group-text bg-light border-end-0 text-muted"
@@ -694,41 +682,45 @@ function ResumenReparacionesTractores() {
               </div>
             </div>
 
-            {/* Filtro por Tractor (CC) */}
+            {/* Filtro por CC (16/12/2026): texto que filtra mientras se escribe. */}
             <div className="d-flex align-items-center gap-2">
-              <span
-                className="fw-bold text-dark small flex-shrink-0 me-1"
-                style={{ fontSize: "0.8rem", letterSpacing: "0.1px" }}
-              >
-                Tractor:
+              <span className="fw-bold text-dark small flex-shrink-0" style={{ fontSize: "0.8rem" }}>
+                CC:
               </span>
-              <div className="input-group input-group-sm" style={{ width: "165px" }}>
-                <Form.Select
-                  size="sm"
+              <div className="input-group input-group-sm" style={{ width: "110px" }}>
+                <Form.Control
+                  type="text"
                   value={filtroTractor}
                   onChange={(e) => setFiltroTractor(e.target.value)}
-                  className={`rounded-3 ${filtroTractor !== "Todos" ? "rounded-end-0 border-end-0 fw-bold filtro-activo" : ""}`}
+                  placeholder="CC"
+                  list="opciones-cc-resumen"
+                  autoComplete="off"
+                  className={`rounded-3 ${filtroTractor ? "rounded-end-0 border-end-0 fw-bold filtro-activo" : ""}`}
                   style={{
                     fontSize: "0.82rem",
                     height: "32px",
-                    padding: "3px 24px 3px 8px",
-                    color: filtroTractor !== "Todos" ? "#dc2626" : "#1e293b",
-                    fontWeight: filtroTractor !== "Todos" ? "700" : "normal",
+                    padding: "3px 8px",
+                    color: filtroTractor ? "#dc2626" : "#1e293b",
+                    fontWeight: filtroTractor ? "700" : "normal",
                   }}
-                >
-                  <option value="Todos">Todos</option>
-                  {listaTractores.map((trac) => (
-                    <option key={trac.clean} value={trac.clean}>
-                      {trac.label}
-                    </option>
+                />
+                {/* Las alternativas abajo mientras se escribe: con el campo
+                    vacío la lista no tiene nada, así al entrar no aparecen
+                    todas. */}
+                <datalist id="opciones-cc-resumen">
+                  {(filtroTractor.trim()
+                    ? opcionesCC.filter((cc) => cc.toLowerCase().includes(filtroTractor.trim().toLowerCase().replace(/^cc\s*/, "")))
+                    : []
+                  ).map((cc) => (
+                    <option key={cc} value={cc} />
                   ))}
-                </Form.Select>
-                {filtroTractor !== "Todos" && (
+                </datalist>
+                {filtroTractor && (
                   <button
                     className="btn btn-outline-secondary border-start-0 d-flex align-items-center justify-content-center"
                     type="button"
-                    onClick={() => setFiltroTractor("Todos")}
-                    title="Limpiar filtro tractor"
+                    onClick={() => setFiltroTractor("")}
+                    title="Limpiar filtro CC"
                     style={{ padding: "0 6px", height: "32px" }}
                   >
                     <i className="bi bi-x" style={{ fontSize: "0.9rem" }}></i>
@@ -740,12 +732,12 @@ function ResumenReparacionesTractores() {
             {/* Filtro por Categoría */}
             <div className="d-flex align-items-center gap-2">
               <span
-                className="fw-bold text-dark small flex-shrink-0 me-1"
-                style={{ fontSize: "0.8rem", letterSpacing: "0.1px" }}
+                className="fw-bold text-dark small flex-shrink-0"
+                style={{ fontSize: "0.8rem" }}
               >
                 Categoría:
               </span>
-              <div className="input-group input-group-sm" style={{ width: "175px" }}>
+              <div className="input-group input-group-sm" style={{ width: "150px" }}>
                 <Form.Select
                   size="sm"
                   value={filtroCategoria}
@@ -782,12 +774,12 @@ function ResumenReparacionesTractores() {
             {/* Filtro por Taller */}
             <div className="d-flex align-items-center gap-2">
               <span
-                className="fw-bold text-dark small flex-shrink-0 me-1"
-                style={{ fontSize: "0.8rem", letterSpacing: "0.1px" }}
+                className="fw-bold text-dark small flex-shrink-0"
+                style={{ fontSize: "0.8rem" }}
               >
                 Taller:
               </span>
-              <div className="input-group input-group-sm" style={{ width: "155px" }}>
+              <div className="input-group input-group-sm" style={{ width: "135px" }}>
                 <Form.Select
                   size="sm"
                   value={filtroTaller}
@@ -822,12 +814,12 @@ function ResumenReparacionesTractores() {
             {/* Filtro por Estado */}
             <div className="d-flex align-items-center gap-2">
               <span
-                className="fw-bold text-dark small flex-shrink-0 me-1"
-                style={{ fontSize: "0.8rem", letterSpacing: "0.1px" }}
+                className="fw-bold text-dark small flex-shrink-0"
+                style={{ fontSize: "0.8rem" }}
               >
                 Estado:
               </span>
-              <div className="input-group input-group-sm" style={{ width: "205px" }}>
+              <div className="input-group input-group-sm" style={{ width: "190px" }}>
                 <Form.Select
                   size="sm"
                   value={filtroEstado}
@@ -1352,7 +1344,7 @@ function ResumenReparacionesTractores() {
                   <i className="bi bi-check2-square me-2 text-success"></i>Detalle de Reparación Realizada / Avance
                 </div>
                 <div className="text-dark small" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                  {trabajoSeleccionado.reparacion || trabajoSeleccionado.descripcion || <span className="text-muted fst-italic">Sin avance asentado.</span>}
+                  {avanceDe(trabajoSeleccionado) || <span className="text-muted fst-italic">Sin avance asentado.</span>}
                 </div>
               </Card>
 

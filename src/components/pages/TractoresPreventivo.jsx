@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Button, Modal, Form, Table, Container, Badge } from "react-bootstrap";
@@ -12,7 +12,6 @@ import { compararCC } from "../../utils/ordenCC";
 import SesionUsuario from "../shared/SesionUsuario";
 import { unidadDe, conUnidad, lecturasDeFila, getEstadoTractor } from "../../utils/estadoTractor";
 
-const AÑOS = Array.from({ length: 6 }, (_, i) => 2026 + i);
 
 const formatFecha = (iso) => {
   if (!iso) return "—";
@@ -99,10 +98,6 @@ function TractoresPreventivo() {
   const [ultimosHorometros, setUltimosHorometros] = useState({});
   const [paradasTractores, setParadasTractores] = useState(new Set());
   const [loading, setLoading] = useState(true);
-
-  const [año, setAnio] = useState(2026);
-  const [dropAño, setDropAño] = useState(false);
-  const dropAñoRef = useRef(null);
 
   const [filtroBusqueda, setFiltroBusqueda] = useState("");
   const [filtroGrupo, setFiltroGrupo] = useState("TODOS");
@@ -197,9 +192,11 @@ function TractoresPreventivo() {
       })
       .catch(() => setParadasTractores(new Set()));
 
-  const cargarTabla = (anio) =>
+  // El último service de cada tractor, sea del año que sea (16/12/2026): con
+  // un filtro por año, en enero toda la flota quedaba sin service.
+  const cargarTabla = () =>
     Promise.all([
-      fetch(`/api/services-tractor/ultimos/${anio}`)
+      fetch("/api/services-tractor/ultimos")
         .then((r) => (r.ok ? r.json() : []))
         .then((d) => setUltimosServices(Array.isArray(d) ? d : []))
         .catch(() => setUltimosServices([])),
@@ -212,19 +209,7 @@ function TractoresPreventivo() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([cargarTractores(), cargarTabla(año)]).finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    cargarTabla(año);
-  }, [año]);
-
-  useEffect(() => {
-    const handler = (e) => {
-      if (dropAñoRef.current && !dropAñoRef.current.contains(e.target)) setDropAño(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    Promise.all([cargarTractores(), cargarTabla()]).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -293,7 +278,7 @@ function TractoresPreventivo() {
       if (ok) {
         const tractorHistorial = historialModal;
         cerrarModalService();
-        await cargarTabla(año);
+        await cargarTabla();
         // Si la edicion salio del historial, refrescarlo antes de mostrarlo.
         if (tractorHistorial) await abrirHistorial(tractorHistorial);
         Swal.fire({
@@ -370,7 +355,7 @@ function TractoresPreventivo() {
       const res = await fetch(`/api/horometros-tractor/${horometroId}`, { method: "DELETE" });
       if (res.ok) {
         if (historialModal) await abrirHistorial(historialModal);
-        await cargarTabla(año);
+        await cargarTabla();
         Swal.fire({
           icon: "success",
           title: "Eliminada",
@@ -442,7 +427,7 @@ function TractoresPreventivo() {
       if (ok) {
         const tractorHistorial = historialModal;
         cerrarModalHorometro();
-        await cargarTabla(año);
+        await cargarTabla();
         if (tractorHistorial) await abrirHistorial(tractorHistorial);
         Swal.fire({
           icon: "success",
@@ -474,7 +459,7 @@ function TractoresPreventivo() {
         });
         if (res.ok) {
           setObsModalText(null);
-          await cargarTabla(año);
+          await cargarTabla();
           Swal.fire({
             icon: "success",
             title: "Observación guardada",
@@ -498,7 +483,7 @@ function TractoresPreventivo() {
         });
         if (res.ok) {
           setObsModalText(null);
-          await cargarTabla(año);
+          await cargarTabla();
           Swal.fire({
             icon: "success",
             title: "Observación guardada",
@@ -573,7 +558,7 @@ function TractoresPreventivo() {
         if (historialModal) {
           abrirHistorial(historialModal);
         }
-        await cargarTabla(año);
+        await cargarTabla();
         Swal.fire({
           icon: "success",
           title: "Eliminado",
@@ -627,7 +612,7 @@ function TractoresPreventivo() {
     .sort((a, b) => compararCC(a.cc, b.cc));
 
   const exportarExcel = async () => {
-    const titulo = `Control de Último Service - Flota de Tractores (${año})`;
+    const titulo = `Control de Último Service - Flota de Tractores`;
     const columnas = [
       "#",
       "CC",
@@ -762,7 +747,7 @@ function TractoresPreventivo() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ultimo_service_tractores_${año}.xlsx`;
+    a.download = `ultimo_service_tractores.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -857,66 +842,6 @@ function TractoresPreventivo() {
           style={{ maxWidth: "1180px", width: "100%", margin: "0 auto" }}
         >
           <div className="d-flex align-items-center gap-3 flex-wrap">
-            {/* Dropdown de Año */}
-            <div ref={dropAñoRef} style={{ position: "relative" }}>
-              <button
-                onClick={() => setDropAño((v) => !v)}
-                className="btn btn-sm d-flex align-items-center gap-2 rounded-3 px-3 py-1.5 text-white shadow-sm"
-                style={{
-                  backgroundColor: "#1e293b",
-                  border: "1px solid #475569",
-                  fontWeight: 600,
-                  fontSize: "0.88rem",
-                }}
-              >
-                <i className="bi bi-calendar3"></i>
-                <span>Año {año}</span>
-                <i className={`bi bi-chevron-${dropAño ? "up" : "down"} small opacity-75`}></i>
-              </button>
-              {dropAño && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "115%",
-                    left: 0,
-                    backgroundColor: "#fff",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "8px",
-                    boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
-                    zIndex: 200,
-                    minWidth: "110px",
-                    overflow: "hidden",
-                  }}
-                >
-                  {AÑOS.map((a) => (
-                    <div
-                      key={a}
-                      onClick={() => {
-                        setAnio(a);
-                        setDropAño(false);
-                      }}
-                      style={{
-                        padding: "8px 16px",
-                        cursor: "pointer",
-                        fontWeight: a === año ? "700" : "400",
-                        backgroundColor: a === año ? "#f1f5f9" : "transparent",
-                        color: a === año ? "#1e293b" : "#334155",
-                        fontSize: "0.88rem",
-                      }}
-                      onMouseEnter={(e) => {
-                        if (a !== año) e.currentTarget.style.backgroundColor = "#f8fafc";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = a === año ? "#f1f5f9" : "transparent";
-                      }}
-                    >
-                      {a}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {/* Buscador por CC o Descripción */}
             <div style={{ position: "relative", width: "220px" }}>
               <i

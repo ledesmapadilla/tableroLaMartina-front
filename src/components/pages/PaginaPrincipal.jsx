@@ -90,8 +90,9 @@ function PaginaPrincipal() {
           ninguna sección. */}
       <div className="d-flex justify-content-end align-items-center gap-3 px-4 pt-3 flex-shrink-0">
         {/* El dashboard de las cuatro secciones (30/11/2026), con el mismo
-            aspecto que el botón Altas. Solo para el superadmin. */}
-        {user?.rol === "superadmin" && (
+            aspecto que el botón Altas. Lo ve quien tenga el Dashboard en la
+            tabla de Roles (16/12/2026). */}
+        {puede("dashboard.ver") && (
         <button
           type="button"
           onClick={() => navigate("/dashboard")}

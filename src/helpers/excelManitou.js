@@ -64,7 +64,7 @@ export const exportarRepuestosManitou = ({ titulo, archivo, tareas }) =>
       { titulo: "#", ancho: 6 },
       { titulo: "Sistema", ancho: 18 },
       { titulo: "Tarea", ancho: 34 },
-      { titulo: "Repuesto", ancho: 50 },
+      { titulo: "Repuesto/servicio", ancho: 50 },
       { titulo: "Cant.", ancho: 10 },
       { titulo: "Unidad", ancho: 10 },
       { titulo: "Estado", ancho: 16 },
@@ -107,7 +107,7 @@ export const exportarChequeoManitou = ({ titulo, archivo, secciones, cotizacione
         ? []
         : [
             { titulo: "Detalle reparación", ancho: 45 },
-            { titulo: "Repuestos", ancho: 50 },
+            { titulo: "Repuestos/servicio", ancho: 50 },
             { titulo: "Avance", ancho: 10 },
             { titulo: "Estado", ancho: 16 },
           ]),

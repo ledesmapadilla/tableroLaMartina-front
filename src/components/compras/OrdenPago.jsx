@@ -8,7 +8,7 @@ import { Raya, BotonAccion } from './estilos'
 import { opcionElegida } from './precioElegido'
 import { usePermisos } from '../../context/permisos'
 import { fmtNro } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 
 const fmtPrecio = (v) =>
@@ -101,7 +101,7 @@ export default function OrdenPago() {
   const itemsParaElegir = (p) =>
     (p.items || []).filter(i => i.estado === 'Para hacer OP' && !idsEnOrden.has(i._id))
   const pedidosFiltrados = pedidos.filter(p =>
-    fmtNro(p.nro_pedido, p._src, p.origen, p.servicio).toLowerCase().includes(busqueda.toLowerCase()) &&
+    fmtNro(p.nro_pedido, p._src, p.origen, p.servicio, p.reparacionAnual).toLowerCase().includes(busqueda.toLowerCase()) &&
     // Un pedido sin ítems libres (rechazados, o todos ya en la orden) no se ofrece.
     itemsParaElegir(p).length > 0
   )
@@ -114,7 +114,7 @@ export default function OrdenPago() {
   // Buscar un pedido solo lo marca: "Elegir" lo pasa a la vista previa.
   const marcarPedido = (p) => {
     setSelectedKey(`${p._src}-${p.nro_pedido}`)
-    setBusqueda(fmtNro(p.nro_pedido, p._src, p.origen, p.servicio))
+    setBusqueda(fmtNro(p.nro_pedido, p._src, p.origen, p.servicio, p.reparacionAnual))
     setShowDropdown(false)
   }
 
@@ -272,6 +272,7 @@ export default function OrdenPago() {
           _src:            i._src,
           origen:          i.origen,
           servicio:        i.servicio,
+          reparacionAnual: i.reparacionAnual,
           nombre_repuesto: i.nombre_repuesto,
           cant:            Number(i.cant),
           // Compra parcial: qué hacer con lo que no se compra (el backend lo
@@ -308,7 +309,9 @@ export default function OrdenPago() {
         style={{ maxWidth: '1280px', width: '100%', margin: '0 auto', overflowY: 'auto' }}
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
-        <div className="d-flex align-items-center gap-2 mb-3 flex-wrap flex-shrink-0">
+        <div className="d-flex align-items-center gap-2 mb-3 flex-wrap flex-shrink-0" style={{ position: 'relative' }}>
+          {/* Qué significan la S y la RA del número, al medio (16/12/2026). */}
+          <ReferenciaMarcas style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             Orden de pago
           </span>
@@ -348,7 +351,7 @@ export default function OrdenPago() {
                   setShowDropdown(true)
                 }}
                 onBlur={() => {
-                  if (pedidoSeleccionado) setBusqueda(fmtNro(pedidoSeleccionado.nro_pedido, pedidoSeleccionado._src, pedidoSeleccionado.origen, pedidoSeleccionado.servicio))
+                  if (pedidoSeleccionado) setBusqueda(fmtNro(pedidoSeleccionado.nro_pedido, pedidoSeleccionado._src, pedidoSeleccionado.origen, pedidoSeleccionado.servicio, pedidoSeleccionado.reparacionAnual))
                 }}
                 placeholder="Buscar pedido…"
                 autoComplete="off"
@@ -392,7 +395,7 @@ export default function OrdenPago() {
                           e.currentTarget.style.backgroundColor = elegido ? BORDO_SUAVE : 'transparent'
                         }}
                       >
-                        <NumeroPedido texto={fmtNro(p.nro_pedido, p._src, p.origen, p.servicio)} />
+                        <NumeroPedido texto={fmtNro(p.nro_pedido, p._src, p.origen, p.servicio, p.reparacionAnual)} />
                         {esMultiple(p) && (
                           <span className="ms-1 text-muted" style={{ fontSize: '0.72rem', fontWeight: 400 }}>
                             ({opItemCount(p)} ítems)
@@ -431,7 +434,7 @@ export default function OrdenPago() {
             <div className="d-flex align-items-center gap-2 mb-1">
               <span className="fw-bold" style={{ color: BORDO, fontSize: '0.82rem' }}>
                 Vista previa — pedido{' '}
-                {pedidoEnVista ? <NumeroPedido texto={fmtNro(pedidoEnVista.nro_pedido, pedidoEnVista._src, pedidoEnVista.origen, pedidoEnVista.servicio)} /> : ''}
+                {pedidoEnVista ? <NumeroPedido texto={fmtNro(pedidoEnVista.nro_pedido, pedidoEnVista._src, pedidoEnVista.origen, pedidoEnVista.servicio, pedidoEnVista.reparacionAnual)} /> : ''}
               </span>
               <Button
                 size="sm"
@@ -664,7 +667,7 @@ export default function OrdenPago() {
                           : undefined
                       }
                     >
-                      <td style={tdCentro}><NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio)} /></td>
+                      <td style={tdCentro}><NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual)} /></td>
                       <td style={tdCentro}>{item.fecha?.slice(0, 10).split('-').reverse().join('/')}</td>
                       <td style={{ ...td, fontWeight: 500 }}>{item.nombre_repuesto}</td>
                       <td style={tdCentro}>

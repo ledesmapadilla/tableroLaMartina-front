@@ -22,10 +22,10 @@ import {
   CeldaOP,
 } from './estilos'
 import { useProveedorDeOP } from './proveedorOP'
-import { fmtNro as fmtNroPedido } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import { fmtNro as fmtNroPedido, tipoPedido } from './nroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
-const fmtNro = (n, origen, servicio) => fmtNroPedido(n, 'sanpablo', origen, servicio)
+const fmtNro = (n, origen, servicio, anual) => fmtNroPedido(n, 'sanpablo', origen, servicio, anual)
 
 const URGENCIAS = ['Baja', 'Media', 'Alta', 'Crítica']
 const ESTADOS   = ['Para analisis', 'Para hacer OP', 'Autorizar', 'Para retirar', 'Retirado', 'Rechazado']
@@ -69,7 +69,7 @@ export default function SanPabloPedidos() {
   )
 
   const lista = items.filter(item => {
-    if (filtros.nro && !fmtNro(item.nro_pedido, item.origen, item.servicio).includes(filtros.nro.toUpperCase())) return false
+    if (filtros.nro && !fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual).includes(filtros.nro.toUpperCase())) return false
     if (filtros.fecha && item.fecha?.slice(0, 10) !== filtros.fecha) return false
     if (filtros.cc && !item.cc?.toLowerCase().includes(filtros.cc.toLowerCase())) return false
     if (filtros.repuesto && !item.nombre_repuesto?.toLowerCase().includes(filtros.repuesto.toLowerCase())) return false
@@ -98,6 +98,8 @@ export default function SanPabloPedidos() {
     nro_pedido: items[0].nro_pedido,
     origen: items[0].origen,
     servicio: items[0].servicio,
+    reparacionAnual: items[0].reparacionAnual,
+    anioReparacion: items[0].anioReparacion,
     fecha: items[0].fecha,
     // El pedido y su adjunto, para la columna Adjunto de la fila en negrita.
     pedidoId: items[0].pedidoId,
@@ -208,7 +210,7 @@ export default function SanPabloPedidos() {
   const ponerTitulo = async (fila) => {
     const { value, isConfirmed } = await Swal.fire({
       title: 'Título del pedido',
-      text: fmtNro(fila.nro_pedido, fila.origen, fila.servicio),
+      text: fmtNro(fila.nro_pedido, fila.origen, fila.servicio, fila.reparacionAnual),
       input: 'text',
       inputValue: fila.tituloPedido || '',
       inputAttributes: { maxlength: 80 },
@@ -316,7 +318,7 @@ export default function SanPabloPedidos() {
   const borrar = async (item) => {
     const result = await Swal.fire({
       title: '¿Borrar ítem?',
-      text: `${fmtNro(item.nro_pedido, item.origen, item.servicio)} · ${item.nombre_repuesto || ''}`,
+      text: `${fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)} · ${item.nombre_repuesto || ''}`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Sí, borrar',
@@ -353,7 +355,7 @@ export default function SanPabloPedidos() {
       { titulo: "O.P.", ancho: 12 },
     ],
       filas: lista.map((item) => [
-      fmtNro(item.nro_pedido, item.origen, item.servicio),
+      fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual),
       item.fecha?.slice(0, 10).split("-").reverse().join("/"),
       item.cc || "",
       item.nombre_repuesto,
@@ -435,7 +437,7 @@ export default function SanPabloPedidos() {
   }
 
   const verDetalle = (item) =>
-    verDetallePedido({ titulo: `Pedido ${fmtNro(item.nro_pedido, item.origen, item.servicio)}`, items: item._items || [item] })
+    verDetallePedido({ titulo: `Pedido ${fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)}${tipoPedido(item.servicio, item.reparacionAnual, item.anioReparacion)}`, items: item._items || [item] })
 
   const verMotivoRetirado = async (item) => {
     try {
@@ -570,7 +572,9 @@ export default function SanPabloPedidos() {
         style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', overflow: 'hidden' }}
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
-        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap" style={{ position: 'relative' }}>
+          {/* Qué significan la S y la RA del número, al medio (16/12/2026). */}
+          <ReferenciaMarcas style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             Pedidos
           </span>
@@ -707,7 +711,7 @@ export default function SanPabloPedidos() {
                             }}
                             title="Ver el detalle del pedido"
                           >
-                            ↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio)} />
+                            ↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)} />
                           </button>
                         ) : (
                           <button
@@ -722,7 +726,7 @@ export default function SanPabloPedidos() {
                             }}
                             title="Ver el detalle del pedido"
                           >
-                            <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio)} />
+                            <NumeroPedido texto={fmtNro(item.nro_pedido, item.origen, item.servicio, item.reparacionAnual)} />
                           </button>
                         )}
                         {item._agrupado && item._count > 1 && (

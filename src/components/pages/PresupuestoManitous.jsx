@@ -33,6 +33,11 @@ const tdTotal = { ...tdGImporte, backgroundColor: "#e8f5ee", color: VERDE, fontW
 // comparación) es la clase col-corte de index.css: el borde de la tabla va
 // con !important y un estilo en línea no le gana.
 
+// Lo real que no tiene dónde ir (16/12/2026): los pedidos RA cargados en
+// Compras no tienen sistema, y los de C.C. "Varios" no son de una unidad.
+const SIN_SISTEMA = { id: "sin-sistema", titulo: "Sin sistema" };
+const VARIOS = "Varios";
+
 const fmtPrecio = (v) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(v);
 
@@ -63,25 +68,24 @@ const sumar = (lista, importe, unidad, unidades, sistemas) => {
 };
 
 /**
- * Manitous › General › Presupuesto (09/10/2026): lo cotizado en Presupuestos
- * reparaciones, sistema por sistema (filas) y Manitou por Manitou (columnas),
- * con los totales. Solo suma lo cotizado; lo que espera cotización se cuenta
- * aparte.
- *
- * Con el botón REAL, la comparación: lo presupuestado contra lo gastado de
- * verdad, que sale de las órdenes de pago de los repuestos pedidos desde las
- * Manitou (también sin IVA). Cada número se toca y abre su detalle.
+ * Manitous › General › Presupuesto (09/10/2026). Desde el 16/12/2026 es solo
+ * la comparación: lo presupuestado (lo cotizado en Presupuestos reparaciones)
+ * contra lo gastado (lo pagado en las órdenes de pago de los pedidos de
+ * reparación anual, RA, de la familia para esta cosecha, solo ítems para
+ * retirar o retirados; también sin IVA). Arriba, una fila de cada cosa por
+ * unidad; abajo, aparte, los totales con la diferencia. Un importe
+ * presupuestado abre la tabla por sistema (la vieja página de presupuesto);
+ * uno gastado, los ítems pagados. La página por sistema y el botón REAL se
+ * borraron el 16/12/2026.
  */
 export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
   const { cosecha: param } = useParams();
-  const sistemas = familia.sistemas;
   const cosecha = cosechaDeParam(param);
   const [presupuestos, setPresupuestos] = useState([]);
   const [reales, setReales] = useState([]);
   // Los C.C. de las columnas.
   const [unidades, setUnidades] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [vista, setVista] = useState("presupuesto"); // "presupuesto" | "real"
   // El detalle de un número tocado: { tipo: "presupuesto" | "real", titulo, sistema?, unidad? }.
   const [detalle, setDetalle] = useState(null);
   const [proveedores, setProveedores] = useState([]);
@@ -109,10 +113,15 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
       .finally(() => setCargando(false));
   }, [cosecha, familia]);
 
-  const pres = sumar(presupuestos, importeDe, (p) => p.cc, unidades, familia.sistemas);
-  const real = sumar(reales, (r) => r.total, (r) => r.unidad, unidades, familia.sistemas);
+  // En la comparación se suman la fila y la columna de lo que no tiene
+  // sistema o unidad, solo si hay algo.
+  const sistemas =
+    reales.some((r) => r.sistema === SIN_SISTEMA.id) ? [...familia.sistemas, SIN_SISTEMA] : familia.sistemas;
+  const columnas = reales.some((r) => r.unidad === VARIOS) ? [...unidades, VARIOS] : unidades;
+  const tituloColumna = (u) => (u === VARIOS ? VARIOS : `${familia.nombre} ${u}`);
+  const pres = sumar(presupuestos, importeDe, (p) => p.cc, columnas, sistemas);
+  const real = sumar(reales, (r) => r.total, (r) => r.unidad, columnas, sistemas);
   const sinCotizar = presupuestos.filter((p) => importeDe(p) === null).length;
-  const esReal = vista === "real";
 
   // Cada importe se toca y abre su detalle: lo que lo forma.
   const tocable = (v, d, tipo) =>
@@ -131,6 +140,8 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
     );
   const importe = (v, d) => tocable(v, d, "presupuesto");
   const importeReal = (v, d) => tocable(v, d, "real");
+  // En REAL, un importe presupuestado abre la tabla por sistema (16/12/2026).
+  const importeTabla = (v, d) => tocable(v, d, "tabla");
 
   // Presupuestado menos gastado: positivo sobra (verde), negativo se pasó (rojo).
   const diferencia = (p, r) => {
@@ -139,17 +150,78 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
     return <span style={{ color: d < 0 ? ROJO : VERDE }}>{`${d > 0 ? "+" : ""}${fmtPrecio(d)}`}</span>;
   };
 
-  // En la comparación, cada Manitou muestra las dos cifras: presupuestado
-  // arriba (gris) y real abajo (rojo si se pasó).
-  const celdaComparada = (p, r, d) =>
-    !p && !r ? (
-      <Raya />
-    ) : (
-      <div className="d-flex flex-column align-items-center" style={{ lineHeight: 1.3 }}>
-        <span style={{ color: GRIS, fontSize: "0.72rem" }}>P {importe(p, d)}</span>
-        <span style={{ fontWeight: 700, color: r > p ? ROJO : COLOR }}>R {importeReal(r, d)}</span>
-      </div>
+  // La tabla del presupuesto por sistema (16/12/2026): la abre un importe
+  // presupuestado (la página por sistema y el botón REAL se borraron). `cols`
+  // son las unidades que se muestran; con una sola no lleva columna Total.
+  const presTabla = sumar(presupuestos, importeDe, (p) => p.cc, unidades, familia.sistemas);
+  const tablaPresupuesto = (cols) => {
+    const conTotal = cols.length > 1;
+    const porSistema = (s) => cols.reduce((acc, u) => acc + presTabla.celda(s, u), 0);
+    const total = cols.reduce((acc, u) => acc + presTabla.porUnidad(u), 0);
+    const todas = cols.length === unidades.length;
+    return (
+      <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
+        <thead>
+          <tr>
+            <th style={thG}>Sistema</th>
+            {cols.map((u) => (
+              <th key={u} style={thGCentro}>
+                {tituloColumna(u)}
+              </th>
+            ))}
+            {conTotal && <th className="col-corte" style={thTotal}>Total</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {cargando ? (
+            <tr>
+              <td colSpan={cols.length + 2} className="text-center text-muted py-4" style={td}>
+                Cargando…
+              </td>
+            </tr>
+          ) : (
+            <>
+              {familia.sistemas.map((s) => {
+                const dSistema = todas
+                  ? { titulo: `${s.titulo} · Todas las ${familia.plural}`, sistema: s.id }
+                  : { titulo: `${s.titulo} · ${cols.map(tituloColumna).join(", ")}`, sistema: s.id, unidad: cols.length === 1 ? cols[0] : undefined };
+                return (
+                  <tr key={s.id}>
+                    <td style={{ ...tdG, fontWeight: 600 }}>{s.titulo}</td>
+                    {cols.map((u) => {
+                      const d = { titulo: `${s.titulo} · ${tituloColumna(u)}`, sistema: s.id, unidad: u };
+                      return (
+                        <td key={u} style={tdGImporte}>
+                          {importe(presTabla.celda(s.id, u), d)}
+                        </td>
+                      );
+                    })}
+                    {conTotal && <td className="col-corte" style={tdTotal}>{importe(porSistema(s.id), dSistema)}</td>}
+                  </tr>
+                );
+              })}
+              <tr className="fila-total">
+                <td style={{ ...tdG, fontWeight: 700, color: COLOR }}>TOTAL</td>
+                {cols.map((u) => {
+                  const d = { titulo: `${tituloColumna(u)} · Todos los sistemas`, unidad: u };
+                  return (
+                    <td key={u} style={{ ...tdGImporte, fontWeight: 700, color: COLOR }}>
+                      {importe(presTabla.porUnidad(u), d)}
+                    </td>
+                  );
+                })}
+                {conTotal && (
+                  <td className="col-corte" style={{ ...tdTotal, backgroundColor: "#d1fae5" }}>
+                    {total ? importe(total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
+                  </td>
+                )}
+              </tr>
+            </>
+          )}
+        </tbody>
+      </Table>
     );
+  };
 
   const tituloSistema = (id) => sistemas.find((s) => s.id === id)?.titulo || id;
   const ordenSistema = (id) => sistemas.findIndex((s) => s.id === id);
@@ -176,54 +248,21 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
       : lineasPresupuesto.reduce((acc, p) => acc + importeDe(p), 0);
 
   const exportarExcel = () =>
-    esReal
-      ? exportarPlanilla({
-          titulo: `Reparaciones San Pablo — ${familia.plural}: presupuestado vs. real — Cosecha ${param}`,
+    exportarPlanilla({
+          titulo: `Reparaciones San Pablo — ${familia.plural}: presupuestado vs. gastado — Cosecha ${param}`,
           columnas: [
-            { titulo: "Sistema", ancho: 22 },
-            ...unidades.flatMap((u) => [
-              { titulo: `${u} presup.`, ancho: 15, moneda: true },
-              { titulo: `${u} real`, ancho: 15, moneda: true },
-            ]),
-            { titulo: "Presupuestado", ancho: 17, moneda: true },
-            { titulo: "Real", ancho: 17, moneda: true },
-            { titulo: "Diferencia", ancho: 17, moneda: true },
-          ],
-          filas: [
-            ...sistemas.map((s) => [
-              s.titulo,
-              ...unidades.flatMap((u) => [pres.celda(s.id, u), real.celda(s.id, u)]),
-              pres.porSistema(s.id),
-              real.porSistema(s.id),
-              pres.porSistema(s.id) - real.porSistema(s.id),
-            ]),
-            [
-              "TOTAL",
-              ...unidades.flatMap((u) => [pres.porUnidad(u), real.porUnidad(u)]),
-              pres.total,
-              real.total,
-              pres.total - real.total,
-            ],
-          ],
-          hoja: "Comparación",
-          archivo: `sanpablo_${familia.id}_presupuesto_vs_real_${param}_${new Date().toISOString().slice(0, 10)}.xlsx`,
-        })
-      : exportarPlanilla({
-          titulo: `Reparaciones San Pablo — Presupuesto ${familia.plural} — Cosecha ${param}`,
-          columnas: [
-            { titulo: "Sistema", ancho: 22 },
-            ...unidades.map((u) => ({ titulo: `${familia.nombre} ${u}`, ancho: 16, moneda: true })),
+            { titulo: "", ancho: 16 },
+            ...columnas.map((u) => ({ titulo: tituloColumna(u), ancho: 16, moneda: true })),
             { titulo: "Total", ancho: 18, moneda: true },
           ],
           filas: [
-            ...sistemas.map((s) => [s.titulo, ...unidades.map((u) => pres.celda(s.id, u)), pres.porSistema(s.id)]),
-            ["TOTAL", ...unidades.map(pres.porUnidad), pres.total],
+            ["Presupuestado", ...columnas.map(pres.porUnidad), pres.total],
+            ["Gastado", ...columnas.map(real.porUnidad), real.total],
+            ["Diferencia", ...columnas.map((u) => pres.porUnidad(u) - real.porUnidad(u)), pres.total - real.total],
           ],
-          hoja: "Presupuesto",
-          archivo: `sanpablo_${familia.id}_presupuesto_${param}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+          hoja: "Comparación",
+          archivo: `sanpablo_${familia.id}_presupuesto_vs_gastado_${param}_${new Date().toISOString().slice(0, 10)}.xlsx`,
         });
-
-  const columnasTabla = unidades.length + (esReal ? 4 : 2);
 
   return (
     <div
@@ -245,7 +284,7 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
       <Container
         fluid
         className="px-3 py-3 d-flex flex-column flex-grow-1"
-        style={{ maxWidth: esReal ? "1200px" : "1050px", width: "100%", margin: "0 auto", overflow: "hidden" }}
+        style={{ maxWidth: "1200px", width: "100%", margin: "0 auto", overflow: "hidden" }}
       >
         <div className="d-flex align-items-center gap-3 mb-3 pb-2 flex-wrap" style={{ borderBottom: `3px solid ${familia.color}` }}>
           <div
@@ -263,39 +302,13 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
           </div>
           <div>
             <div className="fw-bold" style={{ fontSize: "1.5rem", lineHeight: 1, color: familia.color, letterSpacing: "0.02em" }}>
-              {esReal ? (
-                <>
-                  {familia.nombre.toUpperCase()} · PRESUPUESTADO <span style={{ textTransform: "none" }}>vs.</span> REAL
-                </>
-              ) : (
-                `${familia.nombre.toUpperCase()} · PRESUPUESTO`
-              )}
+              {familia.nombre.toUpperCase()} · PRESUPUESTADO <span style={{ textTransform: "none" }}>vs.</span> GASTADO
             </div>
             <div className="text-secondary fw-semibold" style={{ fontSize: "0.82rem" }}>
-              {esReal ? "Lo cotizado contra lo pagado en las OP, sin IVA" : "Lo cotizado, sin IVA"} · Cosecha {param}
+              Lo cotizado contra lo pagado en las OP de los pedidos RA, sin IVA · Cosecha {param}
             </div>
           </div>
           <div className="ms-auto" />
-          {/* REAL pasa a la comparación con lo gastado; ahí el botón dice
-              PRESUPUESTADO y vuelve al presupuesto. */}
-          <Button
-            size="sm"
-            onClick={() => setVista(esReal ? "presupuesto" : "real")}
-            disabled={cargando}
-            className="rounded-3 px-3 d-flex align-items-center gap-2"
-            style={{
-              backgroundColor: "#fff",
-              borderColor: COLOR,
-              color: COLOR,
-              fontSize: "0.78rem",
-              height: "30px",
-              fontWeight: 700,
-            }}
-            title={esReal ? "Volver al presupuesto" : "Comparar con lo gastado en las órdenes de pago"}
-          >
-            <i className={`bi ${esReal ? "bi-currency-dollar" : "bi-receipt"}`}></i>
-            <span>{esReal ? "PRESUPUESTADO" : "REAL"}</span>
-          </Button>
           <Button
             size="sm"
             onClick={exportarExcel}
@@ -309,106 +322,98 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
           </Button>
         </div>
 
-        <div
-          className="shadow-sm rounded-3 bg-white"
-          style={{ flex: "0 1 auto", minHeight: 0, maxWidth: "100%", overflow: "auto", border: "1px solid #cbd5e1" }}
-        >
-          <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
-            <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
-              <tr>
-                <th style={thG}>Sistema</th>
-                {unidades.map((u) => (
-                  <th key={u} style={thGCentro}>
-                    {familia.nombre} {u}
-                  </th>
-                ))}
-                {esReal ? (
-                  <>
-                    <th className="col-corte" style={thGCentro}>Presupuestado</th>
-                    <th style={thTotal}>Real</th>
-                    <th style={thGCentro}>Diferencia</th>
-                  </>
-                ) : (
-                  <th className="col-corte" style={thTotal}>Total</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {cargando ? (
-                <tr>
-                  <td colSpan={columnasTabla} className="text-center text-muted py-4" style={td}>
-                    Cargando…
-                  </td>
-                </tr>
-              ) : (
-                <>
-                  {sistemas.map((s) => {
-                    const dSistema = { titulo: `${s.titulo} · Todas las ${familia.plural}`, sistema: s.id };
-                    return (
-                      <tr key={s.id}>
-                        <td style={{ ...tdG, fontWeight: 600 }}>{s.titulo}</td>
-                        {unidades.map((u) => {
-                          const d = { titulo: `${s.titulo} · ${familia.nombre} ${u}`, sistema: s.id, unidad: u };
-                          return (
-                            <td key={u} style={tdGImporte}>
-                              {esReal ? celdaComparada(pres.celda(s.id, u), real.celda(s.id, u), d) : importe(pres.celda(s.id, u), d)}
-                            </td>
-                          );
-                        })}
-                        {esReal ? (
-                          <>
-                            <td className="col-corte" style={{ ...tdGImporte, color: GRIS }}>{importe(pres.porSistema(s.id), dSistema)}</td>
-                            <td style={tdTotal}>{importeReal(real.porSistema(s.id), dSistema)}</td>
-                            <td style={{ ...tdGImporte, fontWeight: 700 }}>
-                              {diferencia(pres.porSistema(s.id), real.porSistema(s.id))}
-                            </td>
-                          </>
-                        ) : (
-                          <td className="col-corte" style={tdTotal}>{importe(pres.porSistema(s.id), dSistema)}</td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                  <tr className="fila-total">
-                    <td style={{ ...tdG, fontWeight: 700, color: COLOR }}>TOTAL</td>
-                    {unidades.map((u) => {
-                      const d = { titulo: `${familia.nombre} ${u} · Todos los sistemas`, unidad: u };
-                      return (
-                        <td key={u} style={{ ...tdGImporte, fontWeight: 700, color: COLOR }}>
-                          {esReal ? celdaComparada(pres.porUnidad(u), real.porUnidad(u), d) : importe(pres.porUnidad(u), d)}
-                        </td>
-                      );
-                    })}
-                    {esReal ? (
-                      <>
-                        <td className="col-corte" style={{ ...tdGImporte, fontWeight: 700, color: GRIS }}>
-                          {pres.total ? importe(pres.total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
-                        </td>
-                        <td style={{ ...tdTotal, backgroundColor: "#d1fae5" }}>
-                          {real.total ? importeReal(real.total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
-                        </td>
-                        <td style={{ ...tdGImporte, fontWeight: 700 }}>{diferencia(pres.total, real.total)}</td>
-                      </>
-                    ) : (
-                      <td className="col-corte" style={{ ...tdTotal, backgroundColor: "#d1fae5" }}>
-                        {pres.total ? importe(pres.total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
-                      </td>
-                    )}
+        {(
+          /* La comparación (16/12/2026): sin dividir por sistema. Arriba lo
+             de cada unidad, presupuestado y gastado; abajo, aparte, los
+             totales con la diferencia. */
+          <>
+            <div
+              className="shadow-sm rounded-3 bg-white"
+              style={{ flex: "0 0 auto", maxWidth: "100%", overflow: "auto", border: "1px solid #cbd5e1" }}
+            >
+              <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
+                <thead>
+                  <tr>
+                    <th style={thG}></th>
+                    {columnas.map((u) => (
+                      <th key={u} style={thGCentro}>
+                        {tituloColumna(u)}
+                      </th>
+                    ))}
                   </tr>
-                </>
-              )}
-            </tbody>
-          </Table>
-        </div>
+                </thead>
+                <tbody>
+                  {cargando ? (
+                    <tr>
+                      <td colSpan={columnas.length + 1} className="text-center text-muted py-4" style={td}>
+                        Cargando…
+                      </td>
+                    </tr>
+                  ) : (
+                    <>
+                      <tr>
+                        <td style={{ ...tdG, fontWeight: 600 }}>Presupuestado</td>
+                        {columnas.map((u) => (
+                          <td key={u} style={{ ...tdGImporte, color: GRIS }}>
+                            {importeTabla(pres.porUnidad(u), { titulo: tituloColumna(u), unidad: u })}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td style={{ ...tdG, fontWeight: 600 }}>Gastado</td>
+                        {columnas.map((u) => (
+                          <td
+                            key={u}
+                            style={{ ...tdGImporte, fontWeight: 700, color: real.porUnidad(u) > pres.porUnidad(u) ? ROJO : COLOR }}
+                          >
+                            {importeReal(real.porUnidad(u), { titulo: tituloColumna(u), unidad: u })}
+                          </td>
+                        ))}
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </Table>
+            </div>
+
+            {!cargando && (
+              <div
+                className="shadow-sm rounded-3 bg-white mt-5 align-self-center"
+                style={{ flex: "0 0 auto", maxWidth: "100%", overflow: "auto", border: "1px solid #cbd5e1" }}
+              >
+                <Table className="mb-0 tabla-informe">
+                  <thead>
+                    <tr>
+                      <th style={{ ...thGCentro, minWidth: "170px" }}>Presupuestado</th>
+                      <th style={{ ...thGCentro, minWidth: "170px" }}>Gastado</th>
+                      <th style={{ ...thGCentro, minWidth: "170px" }}>Diferencia</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td style={{ ...tdGImporte, fontWeight: 700, color: GRIS }}>
+                        {pres.total ? importeTabla(pres.total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
+                      </td>
+                      <td style={{ ...tdGImporte, fontWeight: 700, color: real.total > pres.total ? ROJO : COLOR }}>
+                        {real.total ? importeReal(real.total, { titulo: `Todas las ${familia.plural}` }) : fmtPrecio(0)}
+                      </td>
+                      <td style={{ ...tdGImporte, fontWeight: 700 }}>{diferencia(pres.total, real.total)}</td>
+                    </tr>
+                  </tbody>
+                </Table>
+              </div>
+            )}
+          </>
+        )}
 
         {!cargando && (
           <div className="text-muted mt-2" style={{ fontSize: "0.76rem" }}>
-            {esReal
-              ? `P: presupuestado (lo cotizado). R: real (lo pagado en las órdenes de pago de los repuestos pedidos desde las ${familia.plural}). Diferencia en rojo: se gastó más de lo presupuestado.`
-              : sinCotizar > 0 &&
-                (sinCotizar === 1
-                  ? "1 repuesto mandado a cotizar todavía no tiene precio: no suma."
-                  : `${sinCotizar} repuestos mandados a cotizar todavía no tienen precio: no suman.`)}
+            {`Presupuestado: lo cotizado. Gastado: lo pagado en las órdenes de pago de los pedidos de reparación anual, RA, de las ${familia.plural} para la cosecha ${param}; solo los ítems para retirar o retirados. Cada importe se toca y abre su detalle. Diferencia en rojo: se gastó más de lo presupuestado.`}
+            {sinCotizar === 1
+              ? " 1 repuesto mandado a cotizar todavía no tiene precio: no suma."
+              : sinCotizar > 1
+                ? ` ${sinCotizar} repuestos mandados a cotizar todavía no tienen precio: no suman.`
+                : ""}
           </div>
         )}
       </Container>
@@ -419,7 +424,9 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
         onHide={() => setDetalle(null)}
         centered
         scrollable
-        size="xl"
+        // La tabla por sistema es angosta (16/12/2026): con una sola unidad va en el
+        // tamaño común, con todas en lg; los detalles de repuestos siguen en xl.
+        size={detalle?.tipo === "tabla" ? (detalle.unidad ? undefined : "lg") : "xl"}
         contentClassName="border-0 shadow-lg rounded-4"
       >
         <Modal.Header
@@ -436,49 +443,48 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
           <Modal.Title className="fs-6 fw-normal d-flex align-items-center gap-2 text-white">
             <i className={`bi ${detalle?.tipo === "real" ? "bi-receipt" : "bi-currency-dollar"}`}></i>
             <span>
-              {detalle?.tipo === "real" ? "Real" : "Presupuesto"} · {detalle?.titulo}
+              {detalle?.tipo === "real" ? "Gastado" : "Presupuesto"} · {detalle?.titulo}
             </span>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-3">
           <div className="rounded-3 bg-white" style={{ border: "1px solid #cbd5e1", overflowX: "auto" }}>
-            {detalle?.tipo === "real" ? (
+            {detalle?.tipo === "tabla" ? (
+              tablaPresupuesto(detalle.unidad ? [detalle.unidad] : unidades)
+            ) : detalle?.tipo === "real" ? (
               <Table className="mb-0 tabla-informe" style={{ width: "100%" }}>
                 <thead>
                   <tr>
-                    <th style={thCentro}>Pedido</th>
+                    <th style={thCentro}>N°</th>
                     {!detalle?.unidad && <th style={thCentro}>{familia.nombre}</th>}
-                    {!detalle?.sistema && <th style={th}>Sistema</th>}
                     <th style={th}>Ítem</th>
                     <th style={th}>Repuesto</th>
-                    <th style={thCentro}>OP</th>
-                    <th style={th}>Proveedor</th>
                     <th style={thCentro}>Cant.</th>
+                    <th style={th}>Proveedor</th>
                     <th style={thCentro}>Precio unit.</th>
                     <th style={thCentro}>Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {lineasReal.map(({ r, o, clave }) => (
-                    <tr key={clave}>
+                    // Las columnas del detalle del presupuesto, sin Sistema
+                    // (16/12/2026); el N° es el del pedido y la OP queda en
+                    // el cartel al pasar el mouse.
+                    <tr key={clave} title={o?.op ? `Pagado en ${o.op}` : undefined}>
                       <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>
-                        {r.nro_pedido ? fmtNro(r.nro_pedido, "sanpablo", "reparaciones") : <Raya />}
+                        {r.nro_pedido ? fmtNro(r.nro_pedido, "sanpablo", r.origen, r.servicio, r.reparacionAnual) : <Raya />}
                       </td>
                       {!detalle?.unidad && <td style={tdCentro}>{r.unidad}</td>}
-                      {!detalle?.sistema && <td style={td}>{tituloSistema(r.sistema)}</td>}
                       <td style={td}>{r.item || <Raya />}</td>
                       <td style={{ ...td, fontWeight: 600 }}>{r.nombre_repuesto}</td>
-                      <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>
-                        {o?.op || <span className="text-muted">Sin OP todavía</span>}
-                      </td>
-                      <td style={td}>{(o && nombreProveedor(o.proveedor)) || <Raya />}</td>
                       <td style={tdCentro}>{o ? `${o.cant ?? ""} ${r.unidad_medida || ""}` : <Raya />}</td>
+                      <td style={td}>{(o && nombreProveedor(o.proveedor)) || <Raya />}</td>
                       <td style={tdImporte}>{o?.precio_unitario ? fmtPrecio(o.precio_unitario) : <Raya />}</td>
                       <td style={{ ...tdImporte, fontWeight: 700 }}>{o?.total ? fmtPrecio(o.total) : <Raya />}</td>
                     </tr>
                   ))}
                   <tr className="fila-total">
-                    <td colSpan={10 - (detalle?.unidad ? 1 : 0) - (detalle?.sistema ? 1 : 0) - 1} style={{ ...td, fontWeight: 700, color: COLOR }}>
+                    <td colSpan={8 - (detalle?.unidad ? 1 : 0) - 1} style={{ ...td, fontWeight: 700, color: COLOR }}>
                       TOTAL
                     </td>
                     <td style={{ ...tdImporte, fontWeight: 700, color: COLOR }}>{fmtPrecio(totalDetalle)}</td>
@@ -527,8 +533,10 @@ export default function PresupuestoManitous({ familia = FAMILIA_MANITOU }) {
             )}
           </div>
           <div className="mt-2 text-muted" style={{ fontSize: "0.7rem" }}>
-            {detalle?.tipo === "real"
-              ? "Sin IVA. Lo pagado en las órdenes de pago; un pedido comprado en partes tiene un renglón por OP."
+            {detalle?.tipo === "tabla"
+              ? "Sin IVA. Lo cotizado, por sistema. Cada importe se toca y muestra sus repuestos."
+              : detalle?.tipo === "real"
+              ? "Sin IVA. Lo pagado en las órdenes de pago de los pedidos RA, solo ítems para retirar o retirados; un ítem comprado en partes tiene un renglón por OP."
               : `Sin IVA. Precio del proveedor elegido por el analista, por la cantidad de hoy en la ${familia.nombre}.`}
           </div>
         </Modal.Body>

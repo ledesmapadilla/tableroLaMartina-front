@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Container, Card, Table, Button, Form, Row, Col, Spinner } from 'react-bootstrap'
 import Swal from 'sweetalert2'
 import { api } from '../../services/api'
-import { BORDO, BORDO_SUAVE, campo, th, thCentro, td, tdCentro } from './formato'
+import { BORDO, BORDO_SUAVE, COLOR_REPARACION_ANUAL, campo, th, thCentro, td, tdCentro } from './formato'
 import { Raya, BotonAccion } from './estilos'
 import SelectBuscador from '../shared/SelectBuscador'
 import ModalServiceEquipo from './ModalServiceEquipo'
@@ -40,6 +40,8 @@ const ITEM_INIT = { nombre_repuesto: '', cant: '', unidad: '', descripcion: '', 
 const VERDE_SERVICIO = '#16a34a'
 // El turquesa de Repuestos, para el service de un equipo (10/12/2026).
 const TURQUESA_SERVICE = '#0e7490'
+// Reparación anual (16/12/2026): el número del pedido lleva RA al final.
+const VIOLETA_ANUAL = COLOR_REPARACION_ANUAL
 // Con un service ya cargado, el círculo muestra un + en lugar del tilde:
 // tocarlo suma otro.
 const SIGNO_MAS = "url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='3' d='M10 5v10M5 10h10'/%3e%3c/svg%3e\")"
@@ -54,6 +56,38 @@ export default function NuevoPedido() {
   // 10/12/2026.
   const [titulo, setTitulo] = useState('')
   const [servicio, setServicio] = useState(false)
+  const [reparacionAnual, setReparacionAnual] = useState(false)
+  // La cosecha de la reparación anual (16/12/2026): al tildar el círculo se
+  // elige entre la del año actual y la del siguiente. Destildarlo la borra.
+  // Con ella, Reparaciones San Pablo › General › Presupuesto suma el Real de
+  // cada cosecha.
+  const [anioReparacion, setAnioReparacion] = useState(null)
+  const anioActual = Number(fecha.slice(0, 4))
+
+  const cambiarReparacionAnual = async (tildado) => {
+    if (!tildado) {
+      setReparacionAnual(false)
+      setAnioReparacion(null)
+      return
+    }
+    const { isConfirmed, isDenied } = await Swal.fire({
+      icon: 'question',
+      title: 'Reparación anual',
+      text: '¿Para qué cosecha?',
+      width: '320px',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: String(anioActual),
+      denyButtonText: String(anioActual + 1),
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: VIOLETA_ANUAL,
+      denyButtonColor: VIOLETA_ANUAL,
+      cancelButtonColor: '#64748b',
+    })
+    if (!isConfirmed && !isDenied) return
+    setReparacionAnual(true)
+    setAnioReparacion(isConfirmed ? anioActual : anioActual + 1)
+  }
   // Mientras se guarda, el botón lo dice y no se puede volver a tocar
   // (06/11/2026): la base tarda y sin señal parecía colgado.
   const [guardando, setGuardando] = useState(false)
@@ -223,7 +257,7 @@ export default function NuevoPedido() {
           ...(solicita ? { solicita } : {}),
         }
       })
-      await api.post('/berdina/pedidos', { titulo: hayServiceEquipo || items.length > 1 ? tituloFinal : '', servicio, items: itemsLimpios })
+      await api.post('/berdina/pedidos', { titulo: hayServiceEquipo || items.length > 1 ? tituloFinal : '', servicio, reparacionAnual, anioReparacion, items: itemsLimpios })
       Swal.fire({ icon: 'success', title: 'Pedido guardado', timer: 1500, showConfirmButton: false })
       navigate('/compras/berdina/pedidos')
     } catch (err) {
@@ -272,9 +306,12 @@ export default function NuevoPedido() {
               {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
             </span>
           )}
+          {/* Los tres círculos repartidos a igual distancia en el espacio que
+              queda entre el contador de ítems y el título (16/12/2026). */}
+          <div className="d-flex align-items-center flex-grow-1" style={{ justifyContent: 'space-evenly' }}>
           {/* Pedido de servicio (29/10/2026): el número lleva una S al final. */}
           {/* Un círculo que se tilda y se destilda (no un radio, que no se saca). */}
-          <Form.Check id="pedido-servicio" className="d-flex align-items-center mb-0 ps-0" style={{ minHeight: 0, gap: '10px', marginLeft: '3rem', marginRight: '2.5rem' }}>
+          <Form.Check id="pedido-servicio" className="d-flex align-items-center mb-0 ps-0" style={{ minHeight: 0, gap: '10px' }}>
             <Form.Check.Input
               type="checkbox"
               checked={servicio}
@@ -291,12 +328,12 @@ export default function NuevoPedido() {
               }}
             />
             <Form.Check.Label className="fw-bold" style={{ color: VERDE_SERVICIO, fontSize: '0.82rem', cursor: 'pointer' }}>
-              Servicio
+              Pedido de servicio
             </Form.Check.Label>
           </Form.Check>
           {/* Service equipo: tocarlo abre el modal; se puede volver a tocar
               para sumar el service de otro equipo. */}
-          <Form.Check id="pedido-service-equipo" className="d-flex align-items-center mb-0 ps-0 me-4" style={{ minHeight: 0, gap: '10px' }}>
+          <Form.Check id="pedido-service-equipo" className="d-flex align-items-center mb-0 ps-0" style={{ minHeight: 0, gap: '10px' }}>
             <Form.Check.Input
               type="checkbox"
               checked={hayServiceEquipo}
@@ -317,10 +354,31 @@ export default function NuevoPedido() {
               {hayServiceEquipo ? 'Otro service' : 'Service equipo'}
             </Form.Check.Label>
           </Form.Check>
+          <Form.Check id="pedido-reparacion-anual" className="d-flex align-items-center mb-0 ps-0" style={{ minHeight: 0, gap: '10px' }}>
+            <Form.Check.Input
+              type="checkbox"
+              checked={reparacionAnual}
+              onChange={(e) => cambiarReparacionAnual(e.target.checked)}
+              className="m-0"
+              style={{
+                borderRadius: '50%',
+                width: '1.1rem',
+                height: '1.1rem',
+                cursor: 'pointer',
+                borderColor: VIOLETA_ANUAL,
+                backgroundColor: reparacionAnual ? VIOLETA_ANUAL : '#fff',
+                boxShadow: 'none',
+              }}
+            />
+            <Form.Check.Label className="fw-bold" style={{ color: VIOLETA_ANUAL, fontSize: '0.82rem', cursor: 'pointer' }}>
+              Reparación anual{anioReparacion ? ` ${anioReparacion}` : ''}
+            </Form.Check.Label>
+          </Form.Check>
+          </div>
           {/* Solo con más de un ítem: un pedido de uno ya se llama como su repuesto. */}
           {/* En un pedido de service se pone solo y no se escribe. */}
           {(items.length > 1 || hayServiceEquipo) && (
-          <div className="d-flex align-items-center gap-2 ms-auto">
+          <div className="d-flex align-items-center gap-2">
             <span className="fw-bold" style={{ color: BORDO, fontSize: '0.82rem' }}>
               Título <span className="text-danger">*</span>
             </span>

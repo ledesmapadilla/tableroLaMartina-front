@@ -415,16 +415,29 @@ select.form-select.filtro-destacado:focus {
   max-width: 650px;
 }
 
+/* Los placeholders de todo el proyecto, mucho más claros (16/12/2026): el
+   gris de Bootstrap se confundía con lo ya escrito. Los de abajo solo suman
+   su tamaño; el color es este. */
+:root {
+  --color-placeholder: #c4cad3;
+}
+.form-control::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
 /* Placeholders más chicos y en gris claro (11/10/2026, el modal de Cargar
    Service): que no se confundan con los títulos de los campos. El select
    vacío va igual, con .select-vacio; sus opciones, en el color normal. */
 .form-placeholder-suave .form-control::placeholder {
-  color: #a0aec0;
+  color: var(--color-placeholder);
   font-size: 0.78rem;
   opacity: 1;
 }
 .form-placeholder-suave .form-select.select-vacio {
-  color: #a0aec0;
+  color: var(--color-placeholder);
   font-size: 0.78rem;
 }
 .form-placeholder-suave .form-select.select-vacio option {
@@ -434,6 +447,6 @@ select.form-select.filtro-destacado:focus {
 
 /* Placeholders en gris claro en el modal de ingresos de San Pablo. */
 .form-ingresos .form-control::placeholder {
-  color: #a0aec0;
+  color: var(--color-placeholder);
   opacity: 1;
 }

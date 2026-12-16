@@ -21,8 +21,8 @@ import {
   CeldaOP,
 } from './estilos'
 import { useProveedorDeOP } from './proveedorOP'
-import { fmtNro } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import { fmtNro, tipoPedido } from './nroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 
 const URGENCIAS      = ['Baja', 'Media', 'Alta', 'Crítica']
@@ -109,7 +109,7 @@ export default function AnalistaPedidos() {
   const lista = items.filter(item => {
     const normEstado = (item.estado === 'Pedido' || item.estado === 'En analisis' || item.estado === 'Para revision') ? 'Para analisis' : item.estado
     if (esComprador && normEstado === 'Para analisis') return false
-    if (filtros.nro && !fmtNro(item.nro_pedido, item._src, item.origen, item.servicio).includes(filtros.nro.toUpperCase())) return false
+    if (filtros.nro && !fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual).includes(filtros.nro.toUpperCase())) return false
     if (filtros.fecha && item.fecha?.slice(0, 10) !== filtros.fecha) return false
     if (filtros.cc && !item.cc?.toLowerCase().includes(filtros.cc.toLowerCase())) return false
     if (filtros.repuesto && !item.nombre_repuesto?.toLowerCase().includes(filtros.repuesto.toLowerCase())) return false
@@ -147,6 +147,8 @@ export default function AnalistaPedidos() {
     nro_pedido: items[0].nro_pedido,
     origen: items[0].origen,
     servicio: items[0].servicio,
+    reparacionAnual: items[0].reparacionAnual,
+    anioReparacion: items[0].anioReparacion,
     fecha: items[0].fecha,
     archivoPedido: items[0].archivoPedido,
     tituloPedido: items[0].tituloPedido,
@@ -310,7 +312,7 @@ export default function AnalistaPedidos() {
       ],
       filas: lista.map((item) => [
         item._src === "berdina" ? "Berdina" : "San Pablo",
-        fmtNro(item.nro_pedido, item._src, item.origen, item.servicio),
+        fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual),
         item.fecha?.slice(0, 10).split("-").reverse().join("/"),
         item.cc || "",
         item.nombre_repuesto,
@@ -393,7 +395,7 @@ export default function AnalistaPedidos() {
   }
 
   const verDetalle = (item) =>
-    verDetallePedido({ titulo: `Pedido ${fmtNro(item.nro_pedido, item._src, item.origen, item.servicio)}`, items: item._items || [item] })
+    verDetallePedido({ titulo: `Pedido ${fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual)}${tipoPedido(item.servicio, item.reparacionAnual, item.anioReparacion)}`, items: item._items || [item] })
 
   const verMotivoRevision = async (item) => {
     try {
@@ -565,7 +567,9 @@ export default function AnalistaPedidos() {
         style={{ maxWidth: '1180px', width: '100%', margin: '0 auto', overflow: 'hidden' }}
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
-        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap" style={{ position: 'relative' }}>
+          {/* Qué significan la S y la RA del número, al medio (16/12/2026). */}
+          <ReferenciaMarcas style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             {esComprador ? 'Compras' : 'Pedidos'}
           </span>
@@ -733,7 +737,7 @@ export default function AnalistaPedidos() {
                             }}
                             title="Ver el detalle del pedido"
                           >
-                            ↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio)} />
+                            ↳ <NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual)} />
                           </button>
                         ) : (
                           <button
@@ -748,7 +752,7 @@ export default function AnalistaPedidos() {
                             }}
                             title="Ver el detalle del pedido"
                           >
-                            <NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio)} />
+                            <NumeroPedido texto={fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual)} />
                           </button>
                         )}
                         {item._agrupado && item._count > 1 && (

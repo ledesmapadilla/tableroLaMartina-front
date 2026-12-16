@@ -7,8 +7,8 @@ import { usePermisos } from '../../context/permisos'
 import { Raya, FiltroTexto, FiltroSelect } from './estilos'
 import { verHistorialPedido, conCreacion } from './detallePedido'
 import { opcionElegida } from './precioElegido'
-import { fmtNro } from './nroPedido'
-import NumeroPedido from './NumeroPedido'
+import { fmtNro, tipoPedido } from './nroPedido'
+import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 
 const fmtFecha = (f) =>
@@ -84,7 +84,7 @@ export default function GerenciaHistorial() {
       const agrupado = Object.values(
         todas.reduce((acc, item) => {
           const key = `${item._src}-${item.nro_pedido}`
-          if (!acc[key]) acc[key] = { _src: item._src, _key: key, nro_pedido: item.nro_pedido, origen: item.origen, servicio: item.servicio, fecha: item.fecha, items: [] }
+          if (!acc[key]) acc[key] = { _src: item._src, _key: key, nro_pedido: item.nro_pedido, origen: item.origen, servicio: item.servicio, reparacionAnual: item.reparacionAnual, anioReparacion: item.anioReparacion, fecha: item.fecha, items: [] }
           acc[key].items.push(item)
           return acc
         }, {})
@@ -115,7 +115,7 @@ export default function GerenciaHistorial() {
     // Un solo buscador para el número y el repuesto: en el celular no entran dos.
     if (filtros.buscar) {
       const q = filtros.buscar.trim()
-      const porNro = fmtNro(g.nro_pedido, g._src, g.origen, g.servicio).includes(q.toUpperCase())
+      const porNro = fmtNro(g.nro_pedido, g._src, g.origen, g.servicio, g.reparacionAnual).includes(q.toUpperCase())
       const porRepuesto = g.items.some((i) => i.nombre_repuesto?.toLowerCase().includes(q.toLowerCase()))
       if (!porNro && !porRepuesto) return false
     }
@@ -144,7 +144,7 @@ export default function GerenciaHistorial() {
     const { value: motivo, isConfirmed } = await Swal.fire({
       title: '¿Deshacer el rechazo?',
       html: `<div style="font-weight:600;margin-bottom:8px">${escaparHtml(
-        fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)
+        fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)
       )}</div>
       <div style="font-size:0.82rem;color:#64748b">Vuelve al analista para que lo retome.</div>`,
       input: 'textarea',
@@ -233,7 +233,7 @@ export default function GerenciaHistorial() {
       : ''
 
     const { isConfirmed } = await Swal.fire({
-      title: `Pedido ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)}`,
+      title: `Pedido ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)}${tipoPedido(grupo.servicio, grupo.reparacionAnual, grupo.anioReparacion)}`,
       html: `<div style="max-height:60vh;overflow:auto">${motivo}${fichas}</div>`,
       width: 360,
       padding: '0.9rem',
@@ -260,7 +260,7 @@ export default function GerenciaHistorial() {
       )
       // Una tabla por ítem; con varios, cada una lleva el nombre del repuesto.
       verHistorialPedido({
-        titulo: `Historial · ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio)}`,
+        titulo: `Historial · ${fmtNro(grupo.nro_pedido, grupo._src, grupo.origen, grupo.servicio, grupo.reparacionAnual)}`,
         secciones: historiales.map(({ item, hist }) => ({
           subtitulo: grupo.items.length > 1 ? item.nombre_repuesto : '',
           historial: conCreacion(hist, { fecha: grupo.fecha, solicita: item.solicita }),
@@ -290,6 +290,8 @@ export default function GerenciaHistorial() {
       >
         {/* Encabezado. El volver está en el navbar de Compras, arriba. */}
         <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+          {/* Qué significan la S y la RA: en el celular va en su propia fila, debajo del título (order la manda al final) (16/12/2026). */}
+          <ReferenciaMarcas style={{ order: 1, width: '100%', justifyContent: 'center', flexWrap: 'wrap', rowGap: '2px' }} />
           <span className="fw-bold" style={{ color: BORDO, fontSize: '1.05rem' }}>
             Historial de Gerencia
           </span>
@@ -368,7 +370,7 @@ export default function GerenciaHistorial() {
                           }}
                           title="Ver el detalle del pedido"
                         >
-                          <NumeroPedido texto={fmtNro(f.nro_pedido, f._src, f.origen, f.servicio)} />
+                          <NumeroPedido texto={fmtNro(f.nro_pedido, f._src, f.origen, f.servicio, f.reparacionAnual)} />
                         </button>
                         <div style={{ fontSize: '0.62rem', color: '#64748b' }}>
                           {f.accion?.fecha ? fmtFecha(f.accion.fecha) : <Raya />}
