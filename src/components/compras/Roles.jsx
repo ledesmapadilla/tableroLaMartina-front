@@ -7,6 +7,7 @@ import { BORDO, BORDO_SUAVE, th, thCentro, td, tdCentro } from './formato'
 import {
   CATALOGO,
   SECCIONES_PERMISOS,
+  puedeTenerse,
   ROLES_CONFIGURABLES,
   nombreRol,
   registrarRoles,
@@ -275,7 +276,11 @@ export default function Roles() {
                   </td>
                 </tr>
               ) : (
-                SECCIONES_PERMISOS.flatMap((seccion) => [
+                // Las filas que el rol no puede tener (soloRoles, 16/12/2026)
+                // no aparecen; una sección que queda vacía, tampoco.
+                SECCIONES_PERMISOS.filter((seccion) =>
+                  CATALOGO.some((p) => p.seccion === seccion && puedeTenerse(p, rol))
+                ).flatMap((seccion) => [
                   <tr key={`s-${seccion}`}>
                     <td
                       colSpan={3}
@@ -284,7 +289,7 @@ export default function Roles() {
                       {seccion}
                     </td>
                   </tr>,
-                  ...CATALOGO.filter((p) => p.seccion === seccion).map((p) => {
+                  ...CATALOGO.filter((p) => p.seccion === seccion && puedeTenerse(p, rol)).map((p) => {
                     const { ver, editar } = permisos[p.clave]
                     // Sensibles (16/11/2026): fondo ámbar y candado; si el rol
                     // tiene acceso, en rojo para que no pase de largo.

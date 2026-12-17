@@ -14,11 +14,16 @@ import { PERMISOS, ROLES } from "./permisos";
  *
  * `sensible` (16/11/2026): plata y pagos, lo que no se le puede dar a
  * cualquiera por error. La pantalla Roles los pinta para que se vean.
+ *
+ * `soloRoles` (16/12/2026): los únicos roles que lo pueden tener, además del
+ * superadmin. Para los demás la fila no aparece en Roles y, aunque haya algo
+ * guardado, no lo tienen (igual en el back, permisos/catalogo.js SOLO_ROLES).
+ * Así no se da por error.
  */
 export const CATALOGO = [
   // El Dashboard de la principal (16/12/2026; antes fijo para el superadmin).
   // Solo se mira: cuenta "Ver". Nace solo con el superadmin.
-  { seccion: "Dashboard", clave: "dashboard.ver", label: "Dashboard", hoy: PERMISOS.comprasUsuarios, sensible: true },
+  { seccion: "Dashboard", clave: "dashboard.ver", label: "Dashboard", hoy: PERMISOS.comprasUsuarios, sensible: true, soloRoles: ["gerente"] },
 
   // Compras
   { seccion: "Compras", clave: "compras.pedidos", label: "Pedidos (Berdina y San Pablo)", hoy: PERMISOS.comprasGeneral },
@@ -92,7 +97,7 @@ export const CATALOGO = [
   { seccion: "Contable", clave: "contable.costos", label: "Comparativa costos tarea › Costos", hoy: PERMISOS.produccionContable, sensible: true },
   // Caja (13/11/2026): la tarjeta abajo de los meses. Acceso bien
   // restringido: nace solo con el superadmin y a los demás se les tilda.
-  { seccion: "Contable", clave: "contable.caja", label: "Caja", hoy: PERMISOS.comprasUsuarios, sensible: true },
+  { seccion: "Contable", clave: "contable.caja", label: "Caja", hoy: PERMISOS.comprasUsuarios, sensible: true, soloRoles: ["gerente"] },
 
   // Altas (las que no son solo del superadmin)
   { seccion: "Altas", clave: "altas.centrosCosto", label: "Centros de costo", hoy: PERMISOS.comprasAnalista },
@@ -181,9 +186,13 @@ export const permisosPorDefecto = (rol) =>
     })
   );
 
+/** Si un rol puede tener ese permiso (ver `soloRoles`). */
+export const puedeTenerse = (p, rol) => !p.soloRoles || rol === "superadmin" || p.soloRoles.includes(rol);
+
 /**
  * Los permisos de un rol: los guardados pisan a los de antes, pantalla por
- * pantalla. Editar implica ver. El superadmin puede todo.
+ * pantalla. Editar implica ver. El superadmin puede todo. Lo que el rol no
+ * puede tener (`soloRoles`) queda en no.
  */
 export const resolverPermisos = (rol, guardados = {}) => {
   if (rol === "superadmin") {
@@ -193,6 +202,7 @@ export const resolverPermisos = (rol, guardados = {}) => {
   for (const p of CATALOGO) {
     const g = guardados?.[p.clave];
     if (g) permisos[p.clave] = { ver: Boolean(g.ver || g.editar), editar: Boolean(g.editar) };
+    if (!puedeTenerse(p, rol)) permisos[p.clave] = { ver: false, editar: false };
   }
   return permisos;
 };
