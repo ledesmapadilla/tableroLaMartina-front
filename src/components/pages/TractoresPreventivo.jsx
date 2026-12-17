@@ -173,11 +173,15 @@ function TractoresPreventivo() {
       .then((d) => setTractores(Array.isArray(d) ? d : []))
       .catch(() => setTractores([]));
 
+  // Más la lista de parados del back, que suma las Manitou en reparación en
+  // San Pablo (16/12/2026).
   const cargarParadas = () =>
-    fetch("/api/trabajos-tractor")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((trabajos) => {
-        const paradas = new Set();
+    Promise.all([
+      fetch("/api/trabajos-tractor").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/trabajos-tractor/parados/ids").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ])
+      .then(([trabajos, parados]) => {
+        const paradas = new Set(Array.isArray(parados) ? parados.map(String) : []);
         if (Array.isArray(trabajos)) {
           trabajos.forEach((t) => {
             const est = String(t.estado || "").toLowerCase().trim();

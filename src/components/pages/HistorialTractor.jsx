@@ -217,6 +217,9 @@ function HistorialTractor() {
   const [tractor, setTractor] = useState(null);
   const [trabajos, setTrabajos] = useState([]);
   const [cargando, setCargando] = useState(true);
+  // Si figura en la lista de parados del back (trabajo abierto con máquina
+  // parada, o Manitou en reparación en San Pablo).
+  const [enListaParados, setEnListaParados] = useState(false);
 
   // Filtros
   const [busqueda, setBusqueda] = useState("");
@@ -239,8 +242,11 @@ function HistorialTractor() {
       // Si es una Manitou, también lo de Reparaciones San Pablo, de todas
       // las cosechas (16/12/2026).
       fetch(`/api/trabajos-tractor/tractor/${tractorId}/manitou`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-    ]).then(([trac, trabs, manitou]) => {
+      // Parada también si es una Manitou en reparación en San Pablo (16/12/2026).
+      fetch("/api/trabajos-tractor/parados/ids").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ]).then(([trac, trabs, manitou, parados]) => {
       if (trac) setTractor(trac);
+      setEnListaParados(Array.isArray(parados) && parados.includes(String(tractorId)));
       const todos = [
         ...(Array.isArray(trabs) ? trabs : []),
         ...(Array.isArray(manitou) ? manitou.map(desdeManitou) : []),
@@ -265,10 +271,11 @@ function HistorialTractor() {
   // Una en desuso nunca figura parada: no se pinta de rojo.
   const estaParada = useMemo(() => {
     if (consulta) return false;
-    return trabajos.some(
-      (t) => t.maquinaParada && estadoNormalizado(t.estado) !== "Terminada"
+    return (
+      enListaParados ||
+      trabajos.some((t) => t.maquinaParada && estadoNormalizado(t.estado) !== "Terminada")
     );
-  }, [trabajos, consulta]);
+  }, [trabajos, consulta, enListaParados]);
 
   // Filtrado de Trabajos
   const trabajosFiltrados = useMemo(() => {
