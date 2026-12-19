@@ -187,15 +187,15 @@ function TareasTractorNueva() {
         // Si el tractor estaba en situación de parada y se termina la reparación, preguntar SIEMPRE si se cambia a actividad
         if (esTerminada && tractorEstabaParado) {
           const confirmAlta = await Swal.fire({
-            title: "¿Poner en actividad la unidad?",
-            text: "La reparación fue dada por terminada. ¿Desea cambiar el estado del tractor a unidad en actividad?",
+            title: "¿Poner la máquina en actividad?",
+            text: "La reparación quedó terminada. ¿Pasás la máquina a actividad?",
             icon: "question",
             width: "350px",
             showCancelButton: true,
             confirmButtonColor: "#10b981",
             cancelButtonColor: "#64748b",
-            confirmButtonText: "Sí, unidad en actividad",
-            cancelButtonText: "No, mantener parado",
+            confirmButtonText: "Sí, en actividad",
+            cancelButtonText: "No, sigue parada",
           });
 
           if (confirmAlta.isConfirmed) {
@@ -221,7 +221,7 @@ function TareasTractorNueva() {
             await Promise.all(promises);
             Swal.fire({
               icon: "success",
-              title: "¡Tractor en actividad!",
+              title: "Máquina en actividad",
               width: "300px",
               timer: 1500,
               showConfirmButton: false,
@@ -242,7 +242,7 @@ function TareasTractorNueva() {
       } else {
         Swal.fire({
           icon: "error",
-          title: "Error",
+          title: "No se pudo guardar",
           text: cuerpo?.error || "No se pudieron guardar los cambios.",
           width: "300px",
           confirmButtonColor: "#1e293b",
@@ -251,7 +251,8 @@ function TareasTractorNueva() {
     } catch {
       Swal.fire({
         icon: "error",
-        title: "Error de conexión",
+        title: "Sin conexión",
+        text: "No se pudo conectar con el servidor.",
         width: "300px",
         confirmButtonColor: "#1e293b",
       });
@@ -300,11 +301,12 @@ function TareasTractorNueva() {
   // Repuestos: Eliminar repuesto con confirmación SweetAlert2
   const handleEliminarRepuesto = async (tareaId, index) => {
     const result = await Swal.fire({
-      title: "¿Desea borrar el repuesto?",
+      title: "¿Borrar el repuesto?",
+      text: "Esta acción no se puede deshacer.",
       icon: "warning",
       width: "320px",
       showCancelButton: true,
-      confirmButtonColor: "#ef4444",
+      confirmButtonColor: "#dc2626",
       cancelButtonColor: "#64748b",
       confirmButtonText: "Sí, borrar",
       cancelButtonText: "Cancelar",
@@ -326,8 +328,8 @@ function TareasTractorNueva() {
     Swal.fire({
       icon: "success",
       title: "Repuesto borrado",
-      width: "280px",
-      timer: 1200,
+      width: "300px",
+      timer: 1400,
       showConfirmButton: false,
     });
   };
@@ -336,11 +338,12 @@ function TareasTractorNueva() {
   const handleEliminarTarea = async (tareaId, e) => {
     if (e) e.stopPropagation();
     const result = await Swal.fire({
-      title: "¿Desea borrar la tarea?",
+      title: "¿Borrar la tarea?",
+      text: "Esta acción no se puede deshacer.",
       icon: "warning",
       width: "320px",
       showCancelButton: true,
-      confirmButtonColor: "#ef4444",
+      confirmButtonColor: "#dc2626",
       cancelButtonColor: "#64748b",
       confirmButtonText: "Sí, borrar",
       cancelButtonText: "Cancelar",
@@ -362,14 +365,14 @@ function TareasTractorNueva() {
         Swal.fire({
           icon: "success",
           title: "Tarea borrada",
-          width: "280px",
-          timer: 1200,
+          width: "300px",
+          timer: 1400,
           showConfirmButton: false,
         });
       } else {
         Swal.fire({
           icon: "error",
-          title: "Error",
+          title: "No se pudo borrar la tarea",
           width: "300px",
           confirmButtonColor: "#1e293b",
         });
@@ -377,7 +380,8 @@ function TareasTractorNueva() {
     } catch {
       Swal.fire({
         icon: "error",
-        title: "Error de conexión",
+        title: "Sin conexión",
+        text: "No se pudo conectar con el servidor.",
         width: "300px",
         confirmButtonColor: "#1e293b",
       });
@@ -465,7 +469,7 @@ function TareasTractorNueva() {
         setGuardandoEdicion(false);
         Swal.fire({
           icon: "error",
-          title: "Error",
+          title: "No se pudo guardar",
           text: cuerpo?.error || "No se pudieron guardar los cambios.",
           width: "300px",
           confirmButtonColor: "#1e293b",
@@ -475,7 +479,8 @@ function TareasTractorNueva() {
       setGuardandoEdicion(false);
       Swal.fire({
         icon: "error",
-        title: "Error de conexión",
+        title: "Sin conexión",
+        text: "No se pudo conectar con el servidor.",
         width: "300px",
         confirmButtonColor: "#1e293b",
       });
@@ -761,7 +766,7 @@ function TareasTractorNueva() {
 
         {/* Panel Derecho: Área de Diagnóstico y Plan de Reparación. Es un
             fieldset: sin permiso de edición (Roles) deshabilita de una todos
-            los campos y botones del panel, el switch de tractor parado
+            los campos y botones del panel, el switch de máquina parada
             incluido. */}
         {tareaSeleccionada ? (
           <fieldset
@@ -800,7 +805,7 @@ function TareasTractorNueva() {
                 </div>
               </div>
 
-              {/* Botón Guardar y Switch de Tractor Parado */}
+              {/* Botón Guardar y Switch de Máquina parada */}
               <div className="d-flex align-items-center gap-2">
                 <div
                   className={`d-inline-flex align-items-center justify-content-between px-2.5 py-1 rounded-3 border ${
@@ -811,7 +816,7 @@ function TareasTractorNueva() {
                   style={{ fontSize: "0.82rem", height: "36px" }}
                 >
                   <i className={`bi bi-exclamation-triangle-fill me-1.5 ${tareaSeleccionada.maquinaParada ? "text-danger" : "text-muted"}`}></i>
-                  <span className="me-2 text-dark" style={{ fontSize: "0.8rem" }}>Tractor parado</span>
+                  <span className="me-2 text-dark" style={{ fontSize: "0.8rem" }}>Máquina parada</span>
                   <Form.Check
                     type="switch"
                     id="maquina-parada-switch"

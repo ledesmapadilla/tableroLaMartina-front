@@ -181,23 +181,26 @@ function CirculoOk({ marcado, onClick, deshabilitado, titulo, tamano = 18 }) {
 
 /**
  * El modal de las reparaciones de una fila de una Manitou (11/10/2026;
- * rearmado el 04/12/2026): una tabla con el trabajo a realizar (`detalle`),
- * el trabajo realizado (`notas`; antes los "detalles" del + al lado del
- * círculo de realizado, que se sacó) y las acciones, editar y borrar. Abajo,
- * el renglón para sumar otra, con los dos textos.
+ * rearmado el 04/12/2026): una tabla con el trabajo realizado y las acciones,
+ * editar y borrar. Abajo, el renglón para sumar otro.
  *
- * `realizado` sigue en la base (lo usa el Excel): en cada reparación que se
- * agrega o se edita queda en sí cuando tiene el trabajo realizado escrito.
- * Las viejas que no se tocan lo conservan.
+ * Una sola columna desde el 19/12/2026 (antes "Trabajo a realizar" en
+ * `detalle` y "Trabajo realizado" en `notas`). El texto va en `detalle`,
+ * que es lo que leen el historial y el Excel, con `realizado` en sí. Las
+ * viejas con los dos textos se muestran juntos, uno abajo del otro, y al
+ * editarlas quedan en uno solo.
  *
  * Las ediciones y los borrados se guardan al tocarlos; Guardar suma lo que
  * haya quedado escrito y cierra. `onGuardar(lista)` manda la lista entera y
  * devuelve si quedó guardada.
  */
 function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
-  const vacio = { detalle: "", notas: "" };
+  const vacio = { detalle: "" };
+  // Lo que se ve de una reparación: el texto y, en las viejas, lo realizado.
+  const textoDe = (r) => [r.detalle || r.problema, r.notas].filter((t) => t && t.trim()).join("\n");
+  const comoRealizado = (texto) => ({ detalle: texto, notas: "", realizado: true });
   const [nuevo, setNuevo] = useState(vacio);
-  // La que se corrige en su renglón: { id, detalle, notas }.
+  // La que se corrige en su renglón: { id, detalle }.
   const [editando, setEditando] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const lista = fila?.reparaciones ?? [];
@@ -215,11 +218,11 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     editando?.detalle.trim()
       ? l.map((r) =>
           r._id === editando.id
-            ? { ...r, detalle: editando.detalle, notas: editando.notas, realizado: Boolean(editando.notas.trim()) }
+            ? { ...r, ...comoRealizado(editando.detalle) }
             : r
         )
       : l;
-  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, { ...nuevo, realizado: Boolean(nuevo.notas.trim()) }] : l);
+  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, comoRealizado(nuevo.detalle)] : l);
 
   const agregar = async (e) => {
     e?.preventDefault();
@@ -237,7 +240,7 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     const { isConfirmed } = await Swal.fire({
       icon: "warning",
       title: "¿Borrar la reparación?",
-      text: r.detalle || r.problema,
+      text: textoDe(r),
       width: "320px",
       showCancelButton: true,
       confirmButtonText: "Sí, borrar",
@@ -293,7 +296,6 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
           <thead>
             <tr>
               <th style={{ ...thCentro, width: "36px" }}>#</th>
-              <th style={th}>Trabajo a realizar</th>
               <th style={th}>Trabajo realizado</th>
               {!sinEditar && <th style={{ ...thCentro, width: "80px" }}>Acciones</th>}
             </tr>
@@ -301,7 +303,7 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
           <tbody>
             {lista.length === 0 ? (
               <tr>
-                <td colSpan={sinEditar ? 3 : 4} className="text-center text-muted py-3" style={td}>
+                <td colSpan={sinEditar ? 2 : 3} className="text-center text-muted py-3" style={td}>
                   Sin reparaciones.
                 </td>
               </tr>
@@ -313,20 +315,8 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
                     <td style={{ ...tdCentro, color: "#94a3b8" }}>{i + 1}</td>
                     <td style={{ ...td, whiteSpace: "pre-wrap" }}>
                       {enEdicion
-                        ? campoTexto(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo a realizar", guardarEdicion, true)
-                        : r.detalle || r.problema}
-                    </td>
-                    <td style={{ ...td, whiteSpace: "pre-wrap", color: "#475569" }}>
-                      {enEdicion ? (
-                        campoTexto(editando.notas, (v) => setEditando({ ...editando, notas: v }), "Trabajo realizado", guardarEdicion)
-                      ) : r.notas ? (
-                        r.notas
-                      ) : r.realizado ? (
-                        // Una vieja marcada realizada sin nada escrito.
-                        <span className="text-success fw-semibold">Realizado</span>
-                      ) : (
-                        <Raya />
-                      )}
+                        ? campoTexto(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo realizado", guardarEdicion, true)
+                        : textoDe(r) || <Raya />}
                     </td>
                     {!sinEditar && (
                       <td style={tdCentro}>
@@ -350,7 +340,7 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
                                 titulo="Editar"
                                 variante="primary"
                                 onClick={() =>
-                                  setEditando({ id: r._id, detalle: r.detalle || r.problema || "", notas: r.notas || "" })
+                                  setEditando({ id: r._id, detalle: textoDe(r) })
                                 }
                                 deshabilitado={guardando}
                               />
@@ -374,11 +364,8 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
         </Table>
         {!sinEditar && (
           <Form onSubmit={agregar} className="d-flex gap-2 mt-3 align-items-start">
-            <div className="flex-grow-1" style={{ flexBasis: 0 }}>
-              {campoTexto(nuevo.detalle, (v) => setNuevo({ ...nuevo, detalle: v }), "Trabajo a realizar", agregar, true)}
-            </div>
-            <div className="flex-grow-1" style={{ flexBasis: 0 }}>
-              {campoTexto(nuevo.notas, (v) => setNuevo({ ...nuevo, notas: v }), "Trabajo realizado (opcional)", agregar)}
+            <div className="flex-grow-1">
+              {campoTexto(nuevo.detalle, (v) => setNuevo({ ...nuevo, detalle: v }), "Trabajo realizado", agregar, true)}
             </div>
             <Button
               size="sm"

@@ -21,7 +21,7 @@ const secciones = [
   },
   {
     id: "tractores",
-    titulo: "Tractores/Manitous",
+    titulo: "Tractores/\u200bManitous/\u200bPulverizadoras",
     ruta: "/tractores",
     permiso: GRUPO.tractores,
     bg: "linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%)",

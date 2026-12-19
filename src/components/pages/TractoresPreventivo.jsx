@@ -1554,7 +1554,7 @@ function TractoresPreventivo() {
             </span>
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body className="p-3 p-md-4 bg-white" style={{ maxHeight: "70vh", overflowY: "auto" }}>
+        <Modal.Body className="p-3 p-md-4 bg-white" style={{ maxHeight: "70vh", overflowY: "auto", overflowX: "hidden" }}>
           {(() => {
             const cleanCC = String(historialModal?.cc || "").replace(/^cc\s*/i, "").trim();
             const hmObj = ultimosHorometros[historialModal?.cc] || ultimosHorometros[cleanCC];
@@ -1617,6 +1617,15 @@ function TractoresPreventivo() {
                     line-height: 1.25;
                     white-space: nowrap;
                   }
+                  /* Sin scroll horizontal (19/12/2026): los títulos largos
+                     van en dos renglones y las observaciones se cortan en
+                     vez de estirar la tabla. */
+                  .tabla-historial th { white-space: normal; vertical-align: middle; }
+                  .tabla-historial td.obs-historial {
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    min-width: 140px;
+                  }
                   .tabla-historial tbody tr { height: 26px; }
                   .tabla-historial .badge {
                     padding: 1px 6px !important;
@@ -1669,7 +1678,7 @@ function TractoresPreventivo() {
                           <td className="text-muted">—</td>
                           <td className="text-muted">—</td>
                           <td className="text-muted">—</td>
-                          <td className="text-start text-muted">Sin services registrados</td>
+                          <td className="text-start text-muted obs-historial">Sin services registrados</td>
                           <td>
                             <div className="d-flex align-items-center justify-content-center gap-1">
                               <button
@@ -1731,7 +1740,7 @@ function TractoresPreventivo() {
                                   ? conUnidad(s.horometro + (s.intervalo || uHist.intervalo), uHist)
                                   : "—"}
                               </td>
-                              <td className="text-start">
+                              <td className="text-start obs-historial">
                                 {esActual ? "Lectura vigente" : s.observaciones || "—"}
                               </td>
                               <td>

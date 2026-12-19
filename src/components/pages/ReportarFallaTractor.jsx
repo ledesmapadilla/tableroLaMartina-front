@@ -118,12 +118,12 @@ function ReportarFallaTractor() {
 
     if (formData.maquinaParada) {
       const confirmParada = await Swal.fire({
-        title: "Tractor Parado",
-        text: "¿Confirma registrar esta reparación con la unidad fuera de servicio?",
+        title: "Máquina parada",
+        text: "¿Confirmás registrar esta reparación con la máquina fuera de servicio?",
         icon: "warning",
         width: "320px",
         showCancelButton: true,
-        confirmButtonColor: "#ef4444",
+        confirmButtonColor: "#1e293b",
         cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, guardar",
         cancelButtonText: "Cancelar",
@@ -190,7 +190,7 @@ function ReportarFallaTractor() {
       } else {
         Swal.fire({
           icon: "error",
-          title: "Error",
+          title: "No se pudo guardar",
           text: cuerpo?.error || "No se pudo guardar la solicitud.",
           width: "320px",
           confirmButtonColor: "#1e293b",
@@ -199,8 +199,8 @@ function ReportarFallaTractor() {
     } catch {
       Swal.fire({
         icon: "error",
-        title: "Error de conexión",
-        text: "Ocurrió un error al enviar el reporte.",
+        title: "Sin conexión",
+        text: "No se pudo conectar con el servidor.",
         width: "320px",
         confirmButtonColor: "#1e293b",
       });
@@ -302,7 +302,7 @@ function ReportarFallaTractor() {
           </div>
 
           <Form onSubmit={handleSubmit}>
-            {/* Fila Superior: Fecha a la izquierda y Tractor Parado a la derecha */}
+            {/* Fila Superior: Fecha a la izquierda y Máquina parada a la derecha */}
             <div className="d-flex align-items-center justify-content-between mb-2 pb-2" style={{ borderBottom: "1px solid #f1f5f9" }}>
               {/* Campo Fecha */}
               <div className="d-flex align-items-center gap-2">
@@ -324,7 +324,7 @@ function ReportarFallaTractor() {
                 />
               </div>
 
-              {/* Switch de Tractor Parado */}
+              {/* Switch de Máquina parada */}
               <div
                 className={`d-inline-flex align-items-center justify-content-between px-3 py-1 rounded-3 border ${
                   formData.maquinaParada
@@ -339,7 +339,7 @@ function ReportarFallaTractor() {
                       formData.maquinaParada ? "text-danger" : "text-secondary"
                     }`}
                   ></i>
-                  <span className="text-dark" style={{ fontSize: "0.82rem" }}>Tractor parado</span>
+                  <span className="text-dark" style={{ fontSize: "0.82rem" }}>Máquina parada</span>
                 </div>
                 <Form.Check
                   type="switch"

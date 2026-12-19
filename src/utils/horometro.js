@@ -256,7 +256,7 @@ export const registrarCambioDeHorometro = async ({ tractor, fecha, conflicto }) 
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      Swal.fire({ icon: "error", title: "Error", text: err.error || "No se pudo registrar el cambio" });
+      Swal.fire({ icon: "error", title: "No se pudo registrar el cambio", text: err.error || "", width: "300px" });
       return null;
     }
     const cambio = await res.json();
@@ -292,7 +292,7 @@ export const corregirLecturaAnterior = async ({ tractor, conflicto }) => {
         (${etiquetaFuente(ultima.fuente, ultima.campo)}) figura con
         <b>${ultima.horometro}</b>. ¿Cuál es el valor correcto?
         <div style="color:#64748b;margin-top:.4rem">
-          Se corrige en todos los registros del tractor donde figura esa lectura
+          Se corrige en todos los registros de la máquina donde figura esa lectura
           ese día. Después se guarda la lectura nueva (${lectura}).
         </div>
       </div>`,
