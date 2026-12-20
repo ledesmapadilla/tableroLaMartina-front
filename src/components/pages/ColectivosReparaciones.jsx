@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import LogoNavbar from "../shared/LogoNavbar";
 import SesionUsuario from "../shared/SesionUsuario";
+import BotonInformeMantenimiento from "../shared/BotonInformeMantenimiento";
+import ModalInformesCC from "../shared/ModalInformesCC";
 
 // La grilla tiene que entrar entera en la pantalla: se elige la cantidad de
 // columnas mas cuadrada posible y las filas se reparten el alto disponible.
@@ -16,6 +18,9 @@ function ColectivosReparaciones() {
   const [colectivos, setColectivos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hoveredCard, setHoveredCard] = useState(null);
+  // El colectivo cuya lista de informes de mantenimiento está abierta
+  // (20/12/2026): no tienen historial, la lista se abre tocando la tarjeta.
+  const [verInformes, setVerInformes] = useState(null);
 
   useEffect(() => {
     fetch("/api/colectivos")
@@ -121,6 +126,15 @@ function ColectivosReparaciones() {
         </div>
       </div>
 
+      {/* Informe de mantenimiento (20/12/2026), arriba a la izquierda como en
+          tractores y camionetas. */}
+      <div className="px-4 pt-3 pb-1 d-flex justify-content-start flex-shrink-0">
+        <BotonInformeMantenimiento
+          tipo="colectivo"
+          unidades={ordenados.map((c) => ({ _id: c._id, nombre: c.descripcion ? `${c.cc} — ${c.descripcion}` : c.cc }))}
+        />
+      </div>
+
       {/* Grilla de Colectivos: una tarjeta por unidad, todas en una sola pantalla */}
       <div className="flex-grow-1 p-3 d-flex" style={{ overflow: "hidden", minHeight: 0 }}>
         {ordenados.length === 0 ? (
@@ -160,10 +174,15 @@ function ColectivosReparaciones() {
                     transition: "all 0.18s cubic-bezier(0.4, 0, 0.2, 1)",
                     transform: isHovered ? "translateY(-3px) scale(1.03)" : "translateY(0) scale(1)",
                     userSelect: "none",
+                    cursor: "pointer",
                   }}
+                  onClick={() => setVerInformes(c)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === "Enter" && setVerInformes(c)}
                   onMouseEnter={() => setHoveredCard(c._id)}
                   onMouseLeave={() => setHoveredCard(null)}
-                  title={`CC ${c.cc}${c.descripcion ? ` — ${c.descripcion}` : ""}`}
+                  title={`CC ${c.cc}${c.descripcion ? ` — ${c.descripcion}` : ""} · Ver informes de mantenimiento`}
                 >
                   <i
                     className="bi bi-bus-front-fill mb-1"
@@ -179,6 +198,9 @@ function ColectivosReparaciones() {
           </div>
         )}
       </div>
+      {verInformes && (
+        <ModalInformesCC tipo="colectivo" unidad={verInformes._id} nombre={`CC ${verInformes.cc}`} onHide={() => setVerInformes(null)} />
+      )}
     </div>
   );
 }

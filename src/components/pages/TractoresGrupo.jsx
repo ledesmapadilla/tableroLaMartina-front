@@ -4,6 +4,18 @@ import TractorIcon from "../shared/TractorIcon";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
 import SesionUsuario from "../shared/SesionUsuario";
+import { grupoDeEquipo } from "../../utils/equipos";
+
+// Manitou y pulverizadoras se distinguen de los tractores (20/12/2026,
+// pedido del usuario): borde de color pleno y un brillo hacia adentro, sin
+// cambiar el fondo del grupo. Un borde tenue no se notaba; el nombre va
+// centrado arriba del CC, en el color del borde y sin fondo.
+const MARCA_EQUIPO = {
+  Manitou: { borde: "#34d399", brillo: "rgba(52, 211, 153, 0.35)", titulo: "Manitou" },
+  Pulverizadora: { borde: "#7dd3fc", brillo: "rgba(125, 211, 252, 0.35)", titulo: "Pulverizadora" },
+};
+// El CC sin el "CC" delante, en mayúsculas: así se cruza el tractor con el padrón.
+const claveCC = (cc) => String(cc || "").replace(/^cc\s*/i, "").trim().toUpperCase();
 
 // Triángulo rojo chillón con signo de exclamación blanco y opacidad oscura de contraste
 function IconoAlertaTractor({ size = 20 }) {
@@ -100,6 +112,8 @@ function TractoresGrupo() {
   const [conTareaPendiente, setConTareaPendiente] = useState(new Set());
   const [paradosIds, setParadosIds] = useState(new Set());
   const [hoveredId, setHoveredId] = useState(null);
+  // El grupo del equipo de cada CC (Manitou, Pulverizadora…), del padrón.
+  const [grupoPorCC, setGrupoPorCC] = useState(new Map());
 
   const infoGrupo = GRUPOS[grupoId] || {
     label: `Grupo ${grupoId}`,
@@ -122,7 +136,11 @@ function TractoresGrupo() {
       fetch(`/api/tractores${Number(grupoId) === 8 ? "?incluirDesuso=1" : ""}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       fetch("/api/trabajos-tractor/pendientes/ids").then((r) => (r.ok ? r.json() : [])).catch(() => []),
       fetch("/api/trabajos-tractor/parados/ids").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-    ]).then(([tracs, pendientesIds, stopIds]) => {
+      fetch("/api/centros-costo").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ]).then(([tracs, pendientesIds, stopIds, padron]) => {
+      setGrupoPorCC(
+        new Map((Array.isArray(padron) ? padron : []).map((c) => [claveCC(c.cc), grupoDeEquipo((c.equipo || "").trim())]))
+      );
       const safeTracs = Array.isArray(tracs) ? tracs : [];
       // Ordenadas por número de CC (11/10/2026), sin el "CC" delante y en
       // orden numérico: 99 antes que 100.
@@ -299,6 +317,7 @@ function TractoresGrupo() {
             const tieneTarea = !consulta && conTareaPendiente.has(id);
             const estaParado = !consulta && paradosIds.has(id);
             const isHovered = hoveredId === id;
+            const marca = MARCA_EQUIPO[grupoPorCC.get(claveCC(t.cc))];
             const cleanCC = String(t.cc || "").replace(/^cc\s*/i, "").trim();
 
             return (
@@ -313,16 +332,17 @@ function TractoresGrupo() {
                   height: "115px",
                   boxShadow: isHovered
                     ? `0 14px 28px -6px rgba(0, 0, 0, 0.4), 0 0 16px ${infoGrupo.accent}40`
-                    : "0 6px 16px -2px rgba(0, 0, 0, 0.25)",
+                    : `0 6px 16px -2px rgba(0, 0, 0, 0.25)${marca ? `, inset 0 0 18px ${marca.brillo}` : ""}`,
                   border: isHovered
                     ? `1px solid ${infoGrupo.accent}`
-                    : "1px solid rgba(255, 255, 255, 0.14)",
+                    : `${marca ? "2px" : "1px"} solid ${marca ? marca.borde : "rgba(255, 255, 255, 0.14)"}`,
                   cursor: "pointer",
                   transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
                   transform: isHovered ? "translateY(-4px) scale(1.03)" : "translateY(0) scale(1)",
                   userSelect: "none",
                 }}
                 onClick={() => abrirTractor(t)}
+                title={marca ? marca.titulo : undefined}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === "Enter" && abrirTractor(t)}
@@ -356,6 +376,14 @@ function TractoresGrupo() {
                     title="Tareas Pendientes / En proceso"
                   />
                 ) : null}
+
+                {/* Manitou o pulverizadora: la leyenda centrada arriba del CC, en
+                    el color del borde y sin fondo (20/12/2026). */}
+                {marca && (
+                  <div className="fw-semibold mb-1" style={{ fontSize: "0.7rem", lineHeight: 1, color: marca.borde, letterSpacing: "0.3px" }}>
+                    {marca.titulo}
+                  </div>
+                )}
 
                 {/* Código de CC del Tractor */}
                 <div

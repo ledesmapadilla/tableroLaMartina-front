@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
 import SesionUsuario from "../shared/SesionUsuario";
+import BotonInformeMantenimiento from "../shared/BotonInformeMantenimiento";
+import { INFORMES, puedeAlguna } from "../../utils/informesMantenimiento";
 import { compararCC } from "../../utils/ordenCC";
 
 function ServicesReparaciones() {
@@ -32,6 +34,8 @@ function ServicesReparaciones() {
   }, []);
 
   const totalCams = camionetas.length;
+  // Los CC del modal de Informe de mantenimiento (ya vienen ordenadas).
+  const unidadesInforme = camionetas.map((c) => ({ _id: c._id, nombre: c.marca ? `${c.patente} — ${c.marca}` : c.patente }));
 
   return (
     <div
@@ -108,11 +112,11 @@ function ServicesReparaciones() {
       {/* Botón Resumen General Arriba a la Izquierda con Formato del Proyecto.
           Solo si el rol ve la Planilla general (tabla de Roles). */}
       <div
-        className={`px-4 pt-3 pb-1 ${puede("camionetas.planilla") ? "d-flex" : "d-none"} justify-content-start flex-shrink-0`}
+        className={`px-4 pt-3 pb-1 ${puede("camionetas.planilla") || puedeAlguna(puede, INFORMES.camioneta.cargan) ? "d-flex" : "d-none"} gap-4 justify-content-start flex-shrink-0`}
       >
         <button
           onClick={() => navigate("/camionetas/services/reparaciones/resumen")}
-          className="btn d-inline-flex align-items-center gap-2 rounded-3 px-3 py-1.5 text-white"
+          className={`btn ${puede("camionetas.planilla") ? "d-inline-flex" : "d-none"} align-items-center gap-2 rounded-3 px-3 py-1.5 text-white`}
           style={{
             background: "linear-gradient(135deg, #1e293b 0%, #334155 100%)",
             border: "1px solid rgba(255, 255, 255, 0.12)",
@@ -149,6 +153,8 @@ function ServicesReparaciones() {
           </div>
           <span>Resumen General</span>
         </button>
+        {/* Informe de mantenimiento (20/12/2026): con todas las camionetas. */}
+        <BotonInformeMantenimiento tipo="camioneta" unidades={unidadesInforme} />
       </div>
 
       {/* Grilla Limpia y Minimalista de Camionetas */}

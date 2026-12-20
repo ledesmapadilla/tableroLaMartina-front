@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import TractorIcon from "../shared/TractorIcon";
 import NavbarSanPablo from "../shared/NavbarSanPablo";
+import ModalRequerimientos from "../shared/ModalRequerimientos";
 import { api } from "../../services/api";
 import { cosechaDeParam } from "../../utils/cosechas";
 import { fmtPct } from "../../utils/sistemasManitou";
@@ -59,12 +60,25 @@ const tarjetas = [
     accentColor: "#60a5fa",
     icono: "bi bi-droplet-half",
   },
+  // Requerimientos para cosecha (20/12/2026): una tabla con cantidad, fecha
+  // límite y observaciones de cada una de las tarjetas de arriba. El título
+  // lleva la cosecha.
+  {
+    id: "requerimientos",
+    titulo: "Requerimientos para cosecha",
+    bg: "linear-gradient(135deg, #134e4a 0%, #0f766e 100%)",
+    hoverBg: "linear-gradient(135deg, #042f2e 0%, #134e4a 100%)",
+    accentColor: "#5eead4",
+    icono: "bi bi-clipboard-check-fill",
+  },
 ];
 
 function ReparacionesSanPablo() {
   const navigate = useNavigate();
   const { cosecha } = useParams();
   const [hoveredCard, setHoveredCard] = useState(null);
+  // El modal de Requerimientos para cosecha (20/12/2026).
+  const [verRequerimientos, setVerRequerimientos] = useState(false);
 
   // El avance total de las Manitou en reparación (21/10/2026), en su
   // tarjeta: el mismo que la tarjeta General de Manitous.
@@ -119,8 +133,8 @@ function ReparacionesSanPablo() {
     >
       <NavbarSanPablo titulo={`Cosecha ${cosecha}`} icono={<i className="bi bi-tools"></i>} />
 
-      {/* Las 5 tarjetas en dos filas (3 y 2, centradas), sin scroll: el
-          ancho se limita al alto disponible para que entren las dos filas. */}
+      {/* Las 5 tarjetas de equipos en dos filas (3 y 2) y Requerimientos
+          abajo, a lo ancho. */}
       <div
         className="flex-grow-1 d-flex flex-column align-items-center justify-content-center p-4"
         style={{ overflow: "hidden" }}
@@ -129,23 +143,31 @@ function ReparacionesSanPablo() {
           className="d-flex flex-wrap justify-content-center"
           style={{
             gap: "1.75rem",
-            maxWidth: "min(800px, calc((100vh - 200px) * 1.5))",
+            // Dos filas de 3 cuadradas y la ancha de Requerimientos abajo, sin
+            // scroll: el ancho se limita al alto disponible para que entren las tres.
+            maxWidth: "min(1000px, calc((100vh - 260px) * 1.45))",
             width: "100%",
           }}
         >
           {tarjetas.map((t) => {
             const isHovered = hoveredCard === t.id;
+            // Requerimientos (20/12/2026): a lo ancho de todas y más baja, con el
+            // ícono al costado del título.
+            const ancha = t.id === "requerimientos";
             const avance = { manitous: avanceManitous, tolvas: avanceTolvas, colectivos: avanceColectivos }[t.id] ?? null;
             const ruta = `/reparaciones/sanpablo/${cosecha}/${t.ruta ?? t.id}`;
+            // Requerimientos abre su modal (20/12/2026); las demás, su página.
+            const abrir = () => (ancha ? setVerRequerimientos(true) : navigate(ruta));
             return (
               <div
                 key={t.id}
-                className="d-flex flex-column align-items-center justify-content-center p-3 text-center"
+                className={`d-flex ${ancha ? "flex-row" : "flex-column"} align-items-center justify-content-center p-3 text-center`}
                 style={{
                   background: isHovered ? t.hoverBg : t.bg,
                   borderRadius: "20px",
-                  width: "calc((100% - 2 * 1.75rem) / 3)",
-                  aspectRatio: "1 / 1",
+                  width: ancha ? "100%" : "calc((100% - 2 * 1.75rem) / 3)",
+                  // Más anchas que altas (20/12/2026), para que lo de adentro respire.
+                  aspectRatio: ancha ? "6 / 1" : "6 / 5",
                   boxShadow: isHovered
                     ? `0 20px 36px -8px rgba(0, 0, 0, 0.45), 0 0 20px ${t.accentColor}40`
                     : "0 10px 25px -4px rgba(0, 0, 0, 0.25)",
@@ -158,15 +180,15 @@ function ReparacionesSanPablo() {
                   // Para el avance, que va al pie.
                   position: "relative",
                 }}
-                onClick={() => navigate(ruta)}
+                onClick={() => abrir()}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => e.key === "Enter" && navigate(ruta)}
+                onKeyDown={(e) => e.key === "Enter" && abrir()}
                 onMouseEnter={() => setHoveredCard(t.id)}
                 onMouseLeave={() => setHoveredCard(null)}
               >
                 <div
-                  className="mb-3 d-flex align-items-center justify-content-center"
+                  className={`${ancha ? "me-3" : "mb-3"} d-flex align-items-center justify-content-center`}
                   style={{
                     width: "64px",
                     height: "64px",
@@ -183,7 +205,7 @@ function ReparacionesSanPablo() {
                   )}
                 </div>
                 <h3 className="fw-bold mb-0 text-white" style={{ fontSize: "1.2rem", lineHeight: 1.25 }}>
-                  {t.titulo}
+                  {t.id === "requerimientos" ? `${t.titulo} ${cosecha}` : t.titulo}
                 </h3>
                 {/* Manitous: la fecha límite arriba. */}
                 {t.id === "manitous" && fechaLimite && (
@@ -237,6 +259,7 @@ function ReparacionesSanPablo() {
           })}
         </div>
       </div>
+      {verRequerimientos && <ModalRequerimientos show onHide={() => setVerRequerimientos(false)} cosecha={cosecha} />}
     </div>
   );
 }

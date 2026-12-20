@@ -7,6 +7,7 @@ import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
 import { avanceCamionetaDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
+import BotonInformesCC from "../shared/BotonInformesCC";
 
 // Formateo seguro de fechas sin desfase horario UTC
 const formatF = (iso) => {
@@ -148,11 +149,6 @@ function HistorialReparaciones() {
       return true;
     });
   }, [trabajos, filtroEstado, filtroCategoria, filtroTaller, busqueda]);
-
-  // Contadores de tareas
-  const pendientes = trabajos.filter((t) => (t.estado || "").toLowerCase() === "pendiente").length;
-  const enProceso = trabajos.filter((t) => (t.estado || "").toLowerCase() === "en proceso").length;
-  const cantPendientesOEnProceso = pendientes + enProceso;
 
   const abrirDetalle = (t) => {
     setTrabajoSeleccionado(t);
@@ -445,42 +441,13 @@ function HistorialReparaciones() {
       {/* Tarjeta, filtros y tabla comparten el ancho: más angosto que la
           pantalla, centrado, para que la tabla no se estire de más. */}
       <Container fluid className="px-4 py-3" style={{ maxWidth: "1300px", margin: "0 auto" }}>
-        {/* Fila Superior: Tarjeta Centrada de Tareas Pendientes / En Proceso y Botón de Excel a la derecha */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div style={{ width: "100px" }}></div> {/* Espaciador balanceador */}
-
-          {/* Tarjeta Centrada de Tareas Pendientes / En Proceso */}
-          <div
-            className="shadow-sm bg-white rounded-3 px-4 py-2.5 d-flex align-items-center gap-3 border"
-            style={{ borderColor: "#cbd5e1" }}
-          >
-            <div
-              className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{
-                width: "38px",
-                height: "38px",
-                backgroundColor: cantPendientesOEnProceso > 0 ? "#fef3c7" : "#dcfce7",
-                color: cantPendientesOEnProceso > 0 ? "#b45309" : "#15803d",
-                fontSize: "1.2rem",
-              }}
-            >
-              <i className={cantPendientesOEnProceso > 0 ? "bi bi-hourglass-split" : "bi bi-check2-circle"}></i>
-            </div>
-            <div className="text-center">
-              <div className="text-muted small fw-semibold">Tareas pendientes o en proceso</div>
-              <div className="d-flex align-items-center justify-content-center gap-2">
-                <h4 className="fw-bold mb-0 text-dark">{cantPendientesOEnProceso}</h4>
-                <span className="text-muted small" style={{ fontSize: "0.82rem" }}>
-                  {cantPendientesOEnProceso > 0
-                    ? `(${pendientes} pendientes, ${enProceso} en proceso)`
-                    : "— Sin tareas pendientes (Al día)"}
-                </span>
-              </div>
-            </div>
-          </div>
-
+        {/* Arriba, solo Informes y Excel a la derecha: el recuadro de tareas
+            pendientes se sacó el 20/12/2026, como en el historial del tractor. */}
+        <div className="d-flex align-items-center justify-content-end mb-3">
           {/* Botón Excel Arriba a la Derecha */}
-          <div style={{ width: "100px" }} className="text-end">
+          <div className="d-flex align-items-center gap-2">
+            {/* Los informes de mantenimiento de la camioneta (20/12/2026). */}
+            <BotonInformesCC tipo="camioneta" unidad={camionetaId} nombre={camioneta?.patente ?? ""} />
             <Button
               variant="success"
               size="sm"

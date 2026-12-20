@@ -4,6 +4,9 @@ import TractorIcon from "../shared/TractorIcon";
 import LogoNavbar from "../shared/LogoNavbar";
 import { usePermisos } from "../../context/permisos";
 import SesionUsuario from "../shared/SesionUsuario";
+import BotonInformeMantenimiento from "../shared/BotonInformeMantenimiento";
+import { INFORMES, puedeAlguna } from "../../utils/informesMantenimiento";
+import { compararCC } from "../../utils/ordenCC";
 
 // Triángulo rojo chillón con signo de exclamación blanco y opacidad oscura de contraste
 function IconoAlertaTractor({ size = 24 }) {
@@ -154,6 +157,11 @@ function TractoresReparaciones() {
       }
     });
   }, []);
+
+  // Los CC del modal de Informe de mantenimiento, ordenados.
+  const unidadesInforme = [...tractores]
+    .sort((a, b) => compararCC(a.cc, b.cc))
+    .map((t) => ({ _id: t._id, nombre: t.descripcion ? `${t.cc} — ${t.descripcion}` : t.cc }));
 
   const renderCCsPorGrupo = (grupoNum) => {
     const listForGrupo = tractores.filter(
@@ -324,11 +332,11 @@ function TractoresReparaciones() {
       {/* Botón Resumen General Arriba a la Izquierda con Formato del Proyecto.
           Solo si el rol ve la Planilla general (tabla de Roles). */}
       <div
-        className={`px-4 pt-3 pb-1 ${puede("tractores.planilla") ? "d-flex" : "d-none"} justify-content-start flex-shrink-0`}
+        className={`px-4 pt-3 pb-1 ${puede("tractores.planilla") || puedeAlguna(puede, INFORMES.tractor.cargan) ? "d-flex" : "d-none"} gap-4 justify-content-start flex-shrink-0`}
       >
         <button
           onClick={() => navigate("/tractores/services/reparaciones/resumen")}
-          className="btn d-inline-flex align-items-center gap-2 rounded-3 px-3 py-1.5 text-white"
+          className={`btn ${puede("tractores.planilla") ? "d-inline-flex" : "d-none"} align-items-center gap-2 rounded-3 px-3 py-1.5 text-white`}
           style={{
             background: "linear-gradient(135deg, #1e293b 0%, #334155 100%)",
             border: "1px solid rgba(255, 255, 255, 0.12)",
@@ -341,6 +349,8 @@ function TractoresReparaciones() {
           <i className="bi bi-file-earmark-spreadsheet-fill" style={{ color: "#38bdf8", fontSize: "0.95rem" }}></i>
           <span>Resumen General</span>
         </button>
+        {/* Informe de mantenimiento (20/12/2026): con todos los tractores. */}
+        <BotonInformeMantenimiento tipo="tractor" unidades={unidadesInforme} />
       </div>
 
       {/* Grid Central de Grupos */}

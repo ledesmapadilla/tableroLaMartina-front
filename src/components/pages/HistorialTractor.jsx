@@ -9,6 +9,7 @@ import { CATEGORIA_COLORES, opcionesFiltroCategoria } from "../../utils/categori
 import { usePermisos } from "../../context/permisos";
 import { avanceDe } from "../../utils/avanceTrabajo";
 import SesionUsuario from "../shared/SesionUsuario";
+import BotonInformesCC from "../shared/BotonInformesCC";
 import { SISTEMAS_MANITOU } from "../../utils/sistemasManitou";
 
 // Una tarea de la Manitou en Reparaciones San Pablo (16/12/2026), con la
@@ -652,7 +653,9 @@ function HistorialTractor() {
             pendientes se sacó el 16/12/2026. */}
         <div className="d-flex align-items-center justify-content-end mb-3">
           {/* Botón Excel Arriba a la Derecha */}
-          <div style={{ width: "100px" }} className="text-end">
+          <div className="d-flex align-items-center gap-2">
+            {/* Los informes de mantenimiento del tractor (20/12/2026). */}
+            <BotonInformesCC tipo="tractor" unidad={tractorId} nombre={`CC ${tractor?.cc ?? ""}`} />
             <Button
               variant="success"
               size="sm"
