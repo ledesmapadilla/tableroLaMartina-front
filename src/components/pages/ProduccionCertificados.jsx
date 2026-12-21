@@ -137,7 +137,13 @@ function ProduccionCertificados({
           {/* Selector de Año */}
           <div
             className="d-flex align-items-center gap-1 rounded-3 shadow-sm bg-white"
-            style={{ border: "1px solid #cbd5e1", padding: "3px" }}
+            // Más destacado (21/12/2026): borde verde y el año en una pastilla
+            // verde, para que se vea de un vistazo en qué año se está parado.
+            style={{
+              border: "2px solid #10b981",
+              padding: "3px",
+              boxShadow: "0 2px 10px rgba(16, 185, 129, 0.25)",
+            }}
           >
             <button
               onClick={() => setAnio((a) => Math.max(ANIO_INICIAL, a - 1))}
@@ -156,8 +162,16 @@ function ProduccionCertificados({
             </button>
 
             <span
-              className="fw-bold px-2"
-              style={{ color: "#1b4332", fontSize: "1.05rem", minWidth: "62px", textAlign: "center" }}
+              className="fw-bold px-3 rounded-2"
+              style={{
+                background: "linear-gradient(135deg, #10b981 0%, #047857 100%)",
+                color: "#fff",
+                fontSize: "1.3rem",
+                lineHeight: "34px",
+                minWidth: "80px",
+                textAlign: "center",
+                letterSpacing: "0.5px",
+              }}
             >
               {anio}
             </span>
