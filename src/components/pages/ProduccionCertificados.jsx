@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Container } from "react-bootstrap";
 import { usePermisos } from "../../context/permisos";
@@ -47,7 +47,11 @@ function ProduccionCertificados({
   const verExtra = extra && (!extra.permiso || puede(extra.permiso));
   const navigate = useNavigate();
   const hoy = new Date();
-  const [anio, setAnio] = useState(ANIO_INICIAL);
+  // Abre en el año de la certificación que corre hoy (21/12/2026): antes
+  // arrancaba siempre en 2026. Si hoy ya pasó el cierre de diciembre, la que
+  // corre es enero del año siguiente y se salta a ese año (una sola vez).
+  const [anio, setAnio] = useState(() => Math.max(ANIO_INICIAL, new Date().getFullYear()));
+  const anioAjustado = useRef(false);
   const [hovered, setHovered] = useState(null);
   const [periodos, setPeriodos] = useState([]);
 
@@ -72,7 +76,17 @@ function ProduccionCertificados({
       try {
         const res = await fetch(`/api/periodos/${anio}?establecimiento=${establecimiento}`);
         const data = res.ok ? await res.json() : [];
-        if (vigente) setPeriodos(Array.isArray(data) ? data : []);
+        if (!vigente) return;
+        const lista = Array.isArray(data) ? data : [];
+        if (!anioAjustado.current) {
+          anioAjustado.current = true;
+          const dic = lista.find((p) => p.mes === 12);
+          if (dic?.hasta && hoyIso > dic.hasta.slice(0, 10)) {
+            setAnio((a) => a + 1);
+            return;
+          }
+        }
+        setPeriodos(lista);
       } catch {
         if (vigente) setPeriodos([]);
       }
@@ -80,7 +94,7 @@ function ProduccionCertificados({
     return () => {
       vigente = false;
     };
-  }, [anio, establecimiento]);
+  }, [anio, establecimiento, hoyIso]);
 
   return (
     <div
