@@ -137,12 +137,12 @@ function ProduccionCertificados({
           {/* Selector de Año */}
           <div
             className="d-flex align-items-center gap-1 rounded-3 shadow-sm bg-white"
-            // Más destacado (21/12/2026): borde verde y el año en una pastilla
-            // verde, para que se vea de un vistazo en qué año se está parado.
+            // Más destacado (21/12/2026): borde ámbar y el año en una pastilla
+            // ámbar (no verde, que se perdía con los meses), para que se vea de un vistazo en qué año se está parado.
             style={{
-              border: "2px solid #10b981",
+              border: "2px solid #f59e0b",
               padding: "3px",
-              boxShadow: "0 2px 10px rgba(16, 185, 129, 0.25)",
+              boxShadow: "0 2px 10px rgba(245, 158, 11, 0.3)",
             }}
           >
             <button
@@ -164,7 +164,7 @@ function ProduccionCertificados({
             <span
               className="fw-bold px-3 rounded-2"
               style={{
-                background: "linear-gradient(135deg, #10b981 0%, #047857 100%)",
+                background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
                 color: "#fff",
                 fontSize: "1.3rem",
                 lineHeight: "34px",
