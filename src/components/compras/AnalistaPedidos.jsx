@@ -23,9 +23,11 @@ import {
 import { useProveedorDeOP } from './proveedorOP'
 import { fmtNro, tipoPedido } from './nroPedido'
 import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
+import CeldaAdjuntos from './CeldaAdjuntos'
+import { adjuntosDelItem } from './adjuntosItem'
 
 
-const URGENCIAS      = ['Baja', 'Media', 'Alta', 'Crítica']
+const URGENCIAS      = ['Baja', 'Media', 'Alta']
 const ESTADOS        = ['Para analisis', 'Para hacer OP', 'Autorizar', 'Para retirar', 'Retirado', 'Rechazado']
 // Los grupos salen del catálogo de equipos (utils/equipos.js).
 const GRUPOS = GRUPOS_PEDIDO
@@ -108,7 +110,8 @@ export default function AnalistaPedidos() {
 
   const lista = items.filter(item => {
     const normEstado = (item.estado === 'Pedido' || item.estado === 'En analisis' || item.estado === 'Para revision') ? 'Para analisis' : item.estado
-    if (esComprador && normEstado === 'Para analisis') return false
+    // El comprador ve todo desde que el taller lo carga (22/12/2026): antes
+    // los ítems en análisis no le aparecían hasta que el analista los soltaba.
     if (filtros.nro && !fmtNro(item.nro_pedido, item._src, item.origen, item.servicio, item.reparacionAnual).includes(filtros.nro.toUpperCase())) return false
     if (filtros.fecha && item.fecha?.slice(0, 10) !== filtros.fecha) return false
     if (filtros.cc && !item.cc?.toLowerCase().includes(filtros.cc.toLowerCase())) return false
@@ -123,10 +126,15 @@ export default function AnalistaPedidos() {
     return true
   })
 
-  // El adjunto que se ve en una fila: el del ítem si es uno solo, el del
-  // pedido entero si es la fila en negrita de un pedido de varios ítems.
-  const adjuntoDeFila = (fila, unItem) =>
-    unItem ? unItem.archivo : fila._agrupado && fila._count > 1 ? fila.archivoPedido : null
+  // Los adjuntos que se ven en una fila: los del ítem si es uno solo (el
+  // general y el presupuesto de cada proveedor, 22/12/2026), el del pedido
+  // entero si es la fila en negrita de un pedido de varios ítems.
+  const adjuntosDeFila = (fila, unItem) =>
+    unItem
+      ? adjuntosDelItem(unItem)
+      : fila._agrupado && fila._count > 1 && fila.archivoPedido?.url
+        ? [{ archivo: fila.archivoPedido, etiqueta: 'Todo el pedido' }]
+        : []
 
   const uniq = (arr) => [...new Set(arr.filter(v => v !== null && v !== undefined && v !== ''))]
   const colapsar = (vals) => vals.length === 0 ? '' : vals.length === 1 ? vals[0] : 'Varios'
@@ -693,6 +701,12 @@ export default function AnalistaPedidos() {
                   const unItem = item._anidada ? item : item._count === 1 ? item._items[0] : null
                   const porItem = Boolean(unItem)
                   const elegida = porItem && selectedId === unItem._id
+                  // Lo que está en análisis el comprador lo mira, pero
+                  // editarlo o rechazarlo es del analista (22/12/2026).
+                  const enAnalisis =
+                    esComprador && porItem && ['Pedido', 'En analisis', 'Para revision', 'Para analisis'].includes(unItem.estado)
+                  const bloqueado = sinEditar || enAnalisis
+                  const motivoBloqueo = sinEditar ? 'Sin permiso para editar' : 'Todavía está en análisis'
                   const clickeableEstado =
                     item.estado === 'Autorizar' ||
                     item.estado === 'Para hacer OP' ||
@@ -820,21 +834,7 @@ export default function AnalistaPedidos() {
                           En la fila en negrita de un pedido de varios ítems
                           va el adjunto del pedido entero. */}
                       <td style={tdCentro} onClick={(e) => e.stopPropagation()}>
-                        {adjuntoDeFila(item, unItem)?.url ? (
-                          <a
-                            href={adjuntoDeFila(item, unItem).url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={adjuntoDeFila(item, unItem).nombre || 'Ver el adjunto'}
-                            className="d-inline-flex align-items-center gap-1 text-decoration-none"
-                            style={{ color: BORDO, fontWeight: 600, fontSize: '0.7rem' }}
-                          >
-                            <i className="bi bi-paperclip"></i>
-                            <span>Ver</span>
-                          </a>
-                        ) : (
-                          <Raya />
-                        )}
+                        <CeldaAdjuntos lista={adjuntosDeFila(item, unItem)} titulo={`Adjuntos · ${item.nombre_repuesto}`} />
                       </td>
                       <td style={tdCentro} onClick={(e) => e.stopPropagation()}>{celdaApuro(item)}</td>
                       <td style={tdCentro} onClick={(e) => e.stopPropagation()}>
@@ -848,18 +848,18 @@ export default function AnalistaPedidos() {
                           {porItem && (
                             <BotonAccion
                               icono="bi-pencil"
-                              titulo={sinEditar ? 'Sin permiso para editar' : 'Editar'}
+                              titulo={bloqueado ? motivoBloqueo : 'Editar'}
                               variante="primary"
-                              deshabilitado={sinEditar}
+                              deshabilitado={bloqueado}
                               onClick={() => abrirEditar(unItem)}
                             />
                           )}
                           {porItem && (
                             <BotonAccion
                               icono="bi-x-lg"
-                              titulo={sinEditar ? 'Sin permiso para editar' : 'Rechazar'}
+                              titulo={bloqueado ? motivoBloqueo : 'Rechazar'}
                               variante="danger"
-                              deshabilitado={sinEditar}
+                              deshabilitado={bloqueado}
                               onClick={() => rechazar(unItem)}
                             />
                           )}
@@ -985,7 +985,7 @@ export default function AnalistaPedidos() {
                   value={form.urgencia}
                   onChange={(e) => setForm({ ...form, urgencia: e.target.value })}
                 >
-                  {URGENCIAS.map((u) => (
+                  {(form.urgencia === 'Crítica' ? [...URGENCIAS, 'Crítica'] : URGENCIAS).map((u) => (
                     <option key={u}>{u}</option>
                   ))}
                 </Form.Select>

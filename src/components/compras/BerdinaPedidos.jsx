@@ -27,7 +27,7 @@ import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
 const fmtNro = (n, origen, servicio, anual) => fmtNroPedido(n, 'berdina', origen, servicio, anual)
 
-const URGENCIAS = ['Baja', 'Media', 'Alta', 'Crítica']
+const URGENCIAS = ['Baja', 'Media', 'Alta']
 const ESTADOS   = ['Para analisis', 'Para hacer OP', 'Autorizar', 'Para retirar', 'Retirado', 'Rechazado']
 
 // Un ítem se edita solo mientras el paso siguiente no lo procesó: cuando el
@@ -957,7 +957,7 @@ export default function BerdinaPedidos() {
                   value={form.urgencia}
                   onChange={(e) => setForm({ ...form, urgencia: e.target.value })}
                 >
-                  {URGENCIAS.map((u) => (
+                  {(form.urgencia === 'Crítica' ? [...URGENCIAS, 'Crítica'] : URGENCIAS).map((u) => (
                     <option key={u}>{u}</option>
                   ))}
                 </Form.Select>

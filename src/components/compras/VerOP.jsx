@@ -75,8 +75,9 @@ const filaElegidaDeItem = (item) => {
     proveedor:       item[`proveedor${n}`],
     observaciones:   '',
     esMinima:        elegida ? elegida.esMinima : true,
-    // El adjunto guardado en el ítem: { url, nombre, publicId, tipo }.
-    archivo:         item.archivo,
+    // El presupuesto del proveedor elegido (22/12/2026) o, si no tiene, el
+    // adjunto general del ítem: { url, nombre, publicId, tipo }.
+    archivo:         item[`archivo${n}`] || item.archivo,
   }
 }
 

@@ -8,7 +8,7 @@ import { Raya, BotonAccion } from './estilos'
 import SelectBuscador from '../shared/SelectBuscador'
 import ModalServiceEquipo from './ModalServiceEquipo'
 
-const URGENCIAS     = ['Baja', 'Media', 'Alta', 'Crítica']
+const URGENCIAS     = ['Baja', 'Media', 'Alta']
 const GRUPOS_SIN_CC = ['Herreria', 'Gomeria', 'Stock', 'Otros']
 // C.C. que no son un centro del padrón: "Sin CC" (el ítem no es de ninguna
 // máquina), "Varios" (es para más de una) y "Taller" (es para el taller).

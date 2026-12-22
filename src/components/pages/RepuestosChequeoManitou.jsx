@@ -23,7 +23,7 @@ const ROJO = "#dc2626";
 const th = { ...thBase, backgroundColor: COLOR };
 const thCentro = { ...th, textAlign: "center" };
 
-const URGENCIAS = ["Baja", "Media", "Alta", "Crítica"];
+const URGENCIAS = ["Baja", "Media", "Alta"];
 // La urgencia arranca en Baja; se cambia si hace falta.
 const REPUESTO_INIT = { nombre_repuesto: "", cant: "", unidad: "", urgencia: "Baja", descripcion: "" };
 

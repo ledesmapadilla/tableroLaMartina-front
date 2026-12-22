@@ -21,7 +21,7 @@ import { useProveedorDeOP } from './proveedorOP'
 import { fmtNro as fmtNroPedido, tipoPedido } from './nroPedido'
 import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
 
-const URGENCIAS = ['Baja', 'Media', 'Alta', 'Crítica']
+const URGENCIAS = ['Baja', 'Media', 'Alta']
 // Los grupos salen del catálogo de equipos (utils/equipos.js).
 const GRUPOS = GRUPOS_PEDIDO
 

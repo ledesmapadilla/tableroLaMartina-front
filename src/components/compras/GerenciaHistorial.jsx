@@ -9,6 +9,7 @@ import { verHistorialPedido, conCreacion } from './detallePedido'
 import { opcionElegida } from './precioElegido'
 import { fmtNro, tipoPedido } from './nroPedido'
 import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
+import { adjuntosDelItem } from './adjuntosItem'
 
 
 const fmtFecha = (f) =>
@@ -212,14 +213,14 @@ export default function GerenciaHistorial() {
           ${dato('Urgencia', i.urgencia)}
           ${dato('Solicita', i.solicita)}
           ${dato('Descripción', i.descripcion)}
-          ${
-            i.archivo?.url
-              ? `<a href="${i.archivo.url}" target="_blank" rel="noreferrer"
-                    style="display:inline-block;margin-top:6px;color:${BORDO};font-weight:600;text-decoration:none">
-                   <i class="bi bi-paperclip"></i> ${escaparHtml(i.archivo.nombre || 'Ver el adjunto')}
+          ${adjuntosDelItem(i)
+            .map(
+              (a) => `<a href="${a.archivo.url}" target="_blank" rel="noreferrer"
+                    style="display:block;margin-top:6px;color:${BORDO};font-weight:600;text-decoration:none">
+                   <i class="bi bi-paperclip"></i> ${escaparHtml(a.etiqueta)}
                  </a>`
-              : ''
-          }
+            )
+            .join('')}
         </div>`
       )
       .join('')

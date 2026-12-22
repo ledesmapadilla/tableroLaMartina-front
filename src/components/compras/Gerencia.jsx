@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext'
 import { sePuedeApurarFila, sePuedeApurar, apuroDeLaFila, itemsDeLaFila, cuando } from './apuro'
 import { fmtNro, tipoPedido } from './nroPedido'
 import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
+import { adjuntosDelItem, verListaAdjuntos } from './adjuntosItem'
 
 const fmtPrecio = (n) =>
   n != null && n !== '' && !isNaN(n)
@@ -145,9 +146,13 @@ export default function Gerencia() {
   // tenga que distinguirlos.
   const adjuntosDe = (grupo) => {
     const delPedido = (grupo.items || []).find((i) => i.archivoPedido?.url)?.archivoPedido
+    // Cada ítem suma el general y el presupuesto de cada proveedor (22/12/2026).
+    const varios = (grupo.items || []).length > 1
     return [
-      ...(delPedido ? [{ archivo: delPedido, nombre_repuesto: 'Todo el pedido' }] : []),
-      ...(grupo.items || []).filter((i) => i.archivo?.url),
+      ...(delPedido ? [{ archivo: delPedido, etiqueta: 'Todo el pedido' }] : []),
+      ...(grupo.items || []).flatMap((i) =>
+        adjuntosDelItem(i).map((a) => (varios ? { ...a, etiqueta: `${i.nombre_repuesto} · ${a.etiqueta}` } : a))
+      ),
     ]
   }
 
@@ -187,14 +192,14 @@ export default function Gerencia() {
           ${dato('Solicita', i.solicita)}
           ${dato('Descripción', i.descripcion)}
           ${dato('Costo', calcCostoItem(i) == null ? '' : fmtPrecio(calcCostoItem(i)))}
-          ${
-            i.archivo?.url
-              ? `<a href="${i.archivo.url}" target="_blank" rel="noreferrer"
-                    style="display:inline-block;margin-top:6px;color:${BORDO};font-weight:600;text-decoration:none">
-                   <i class="bi bi-paperclip"></i> ${escaparHtml(i.archivo.nombre || 'Ver el adjunto')}
+          ${adjuntosDelItem(i)
+            .map(
+              (a) => `<a href="${a.archivo.url}" target="_blank" rel="noreferrer"
+                    style="display:block;margin-top:6px;color:${BORDO};font-weight:600;text-decoration:none">
+                   <i class="bi bi-paperclip"></i> ${escaparHtml(a.etiqueta)}
                  </a>`
-              : ''
-          }
+            )
+            .join('')}
         </div>`
       )
       .join('')
@@ -275,22 +280,7 @@ export default function Gerencia() {
       window.open(lista[0].archivo.url, '_blank', 'noopener')
       return
     }
-    Swal.fire({
-      title: 'Adjuntos del pedido',
-      html: lista
-        .map(
-          (i) => `<a href="${i.archivo.url}" target="_blank" rel="noreferrer"
-            style="display:block;padding:10px 12px;margin-bottom:8px;border:1px solid #e2e8f0;
-                   border-radius:10px;text-align:left;text-decoration:none;color:${BORDO};font-weight:600">
-            <i class="bi bi-paperclip"></i> ${escaparHtml(i.archivo.nombre || 'Ver el adjunto')}
-            <div style="font-size:12px;color:#64748b;font-weight:400">${escaparHtml(i.nombre_repuesto || '')}</div>
-          </a>`
-        )
-        .join(''),
-      showConfirmButton: false,
-      showCloseButton: true,
-      width: 340,
-    })
+    verListaAdjuntos(lista, 'Adjuntos del pedido')
   }
 
   const verHistorial = async (grupo) => {

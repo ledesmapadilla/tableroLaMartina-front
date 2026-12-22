@@ -12,6 +12,16 @@ import { usePermisos } from '../../context/permisos'
 import { fmtNro } from './nroPedido'
 import NumeroPedido from './NumeroPedido'
 
+// Los adjuntos guardados de los ítems a la vista, por ítem y campo.
+const CAMPOS_ARCHIVO = ["archivo", "archivo1", "archivo2", "archivo3"]
+const archivosDe = (items, enVista) => {
+  const mapa = {}
+  ;(items || []).filter(i => enVista(i)).forEach(i => {
+    CAMPOS_ARCHIVO.forEach(c => { if (i[c]?.url) mapa[`${i._id}:${c}`] = i[c] })
+  })
+  return mapa
+}
+
 const esParaAnalisis = (e) => e === 'Para analisis' || e === 'En analisis' || e === 'Pedido' || e === 'Para revision'
 
 // Un ítem que ya pasó el análisis (para autorizar, para hacer OP) no se vuelve
@@ -95,7 +105,9 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
   const [focusMap, setFocusMap] = useState({})
   const [busqueda, setBusqueda] = useState('')
   const [showDropdown, setShowDropdown] = useState(false)
-  // itemId -> { url, nombre, publicId, tipo }, lo que quedó guardado en el ítem.
+  // `${itemId}:${campo}` -> { url, nombre, publicId, tipo }, lo que quedó
+  // guardado en el ítem. `campo` es archivo (el general) o archivo1-3 (el
+  // presupuesto de cada proveedor, 22/12/2026).
   const [archivosMap, setArchivosMap] = useState({})
   const [subiendo, setSubiendo] = useState(null)
   // Ítems que el analista destildó para que no salgan todavía (26/09/2026).
@@ -134,11 +146,7 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
         const pedido = todos.find(p => `${p._src}-${p.nro_pedido}` === key)
         if (pedido) {
           initForms(pedido)
-          const archivos = {}
-          ;(pedido.items || []).filter(i => enVista(i)).forEach(i => {
-            if (i.archivo?.url) archivos[i._id] = i.archivo
-          })
-          setArchivosMap(archivos)
+          setArchivosMap(archivosDe(pedido.items, enVista))
         }
       }
     })
@@ -238,11 +246,7 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
     setRetenidos(new Set())
     setCantLiberar({})
     setRestoMap({})
-    const archivos = {}
-    ;(p.items || []).filter(i => enVista(i)).forEach(i => {
-      if (i.archivo?.url) archivos[i._id] = i.archivo
-    })
-    setArchivosMap(archivos)
+    setArchivosMap(archivosDe(p.items, enVista))
     const mapa = {}
     ;(p.items || []).filter(i => enVista(i)).forEach(i => {
       mapa[i._id] = formDelItem(i)
@@ -326,67 +330,115 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
   const rutaDelPedido = () =>
     pedidoSeleccionado?._src === 'berdina' ? '/berdina/pedidos' : '/sanpablo/pedidos'
 
-  const adjuntar = async (itemId, file) => {
+  // `campo` es "archivo" (el adjunto general, columna Adjunto) o archivo1-3,
+  // el presupuesto de cada proveedor, que va debajo de su nombre (22/12/2026).
+  const adjuntar = async (itemId, file, campo = 'archivo') => {
     if (!pedidoSeleccionado) return
-    setSubiendo(itemId)
+    const clave = `${itemId}:${campo}`
+    setSubiendo(clave)
     try {
       const archivo = await subirArchivo(file)
-      await api.put(`${rutaDelPedido()}/${pedidoSeleccionado._id}/items/${itemId}`, { archivo })
-      setArchivosMap(m => ({ ...m, [itemId]: archivo }))
+      await api.put(`${rutaDelPedido()}/${pedidoSeleccionado._id}/items/${itemId}`, { [campo]: archivo })
+      setArchivosMap(m => ({ ...m, [clave]: archivo }))
     } catch (err) {
-      Swal.fire({ icon: 'error', title: 'No se pudo adjuntar', text: err.message })
+      Swal.fire({ icon: 'error', title: 'No se pudo adjuntar', text: err.message, width: '300px' })
     } finally {
       setSubiendo(null)
     }
   }
 
-  const quitarArchivo = async (itemId) => {
+  const quitarArchivo = async (itemId, campo = 'archivo') => {
     if (!pedidoSeleccionado) return
-    const archivo = archivosMap[itemId]
+    const clave = `${itemId}:${campo}`
+    const archivo = archivosMap[clave]
     try {
       // Primero se lo saca del ítem: si después falla el borrado en Cloudinary,
       // lo que queda es un archivo suelto y no un link roto en pantalla.
-      await api.put(`${rutaDelPedido()}/${pedidoSeleccionado._id}/items/${itemId}`, { archivo: null })
+      await api.put(`${rutaDelPedido()}/${pedidoSeleccionado._id}/items/${itemId}`, { [campo]: null })
       setArchivosMap(m => {
         const resto = { ...m }
-        delete resto[itemId]
+        delete resto[clave]
         return resto
       })
       await borrarArchivo(archivo || {})
     } catch (err) {
-      Swal.fire({ icon: 'error', title: 'No se pudo quitar el archivo', text: err.message })
+      Swal.fire({ icon: 'error', title: 'No se pudo quitar el archivo', text: err.message, width: '300px' })
     }
   }
 
-  const archivoCell = (item) => {
-    const archivo = archivosMap[item._id]
-    if (archivo) {
-      return (
-        <div className="d-flex align-items-center justify-content-center gap-1">
-          <a
-            href={archivo.url}
-            target="_blank"
-            rel="noreferrer"
-            title={archivo.nombre || 'Ver el adjunto'}
-            className="text-truncate"
-            style={{ maxWidth: 80, fontSize: 12 }}
-          >
-            <i className="bi bi-paperclip" /> {archivo.nombre || 'Ver'}
-          </a>
-          {!soloVer && (
-            <button
-              className="btn btn-sm btn-link text-danger p-0"
-              style={{ lineHeight: 1 }}
-              title="Quitar archivo"
-              onClick={() => quitarArchivo(item._id)}
-            >
-              <i className="bi bi-x-lg" />
-            </button>
+  // El link al archivo subido, con la cruz para sacarlo.
+  const archivoSubido = (item, campo, archivo, ancho) => (
+    <div className="d-flex align-items-center justify-content-center gap-1">
+      <a
+        href={archivo.url}
+        target="_blank"
+        rel="noreferrer"
+        title={archivo.nombre || 'Ver el adjunto'}
+        className="text-truncate"
+        style={{ maxWidth: ancho, fontSize: 12 }}
+      >
+        <i className="bi bi-paperclip" /> {archivo.nombre || 'Ver'}
+      </a>
+      {!soloVer && (
+        <button
+          type="button"
+          className="btn btn-sm btn-link text-danger p-0"
+          style={{ lineHeight: 1 }}
+          title="Quitar archivo"
+          onClick={() => quitarArchivo(item._id, campo)}
+        >
+          <i className="bi bi-x-lg" />
+        </button>
+      )}
+    </div>
+  )
+
+  const inputArchivo = (item, campo, deshabilitado) => (
+    <input
+      type="file"
+      accept=".pdf,image/*,.xlsx,.xls,.csv,.doc,.docx"
+      hidden
+      disabled={deshabilitado}
+      onChange={e => { const f = e.target.files?.[0]; if (f) adjuntar(item._id, f, campo); e.target.value = '' }}
+    />
+  )
+
+  // El presupuesto de un proveedor, debajo de su nombre. Aparece cuando hay un
+  // proveedor elegido (o un archivo ya subido); mirando sin editar, solo si
+  // hay archivo.
+  const archivoProveedor = (item, n) => {
+    const campo = `archivo${n}`
+    const archivo = archivosMap[`${item._id}:${campo}`]
+    if (archivo) return <div className="mt-1">{archivoSubido(item, campo, archivo, 110)}</div>
+    const form = formsMap[item._id] || FORM_ITEM_INIT
+    if (soloVer || !form[`proveedor${n}`]) return null
+    const estaSubiendo = subiendo === `${item._id}:${campo}`
+    return (
+      <div className="mt-1 text-center">
+        <label
+          className={`btn btn-link p-0 mb-0 text-decoration-none${estaSubiendo ? ' disabled' : ''}`}
+          style={{ fontSize: 11, color: '#475569' }}
+          title="Adjuntar el presupuesto de este proveedor"
+        >
+          {estaSubiendo ? (
+            <>
+              <span className="spinner-border spinner-border-sm me-1" role="status" /> Subiendo…
+            </>
+          ) : (
+            <>
+              <i className="bi bi-upload" /> Presupuesto
+            </>
           )}
-        </div>
-      )
-    }
-    const estaSubiendo = subiendo === item._id
+          {inputArchivo(item, campo, estaSubiendo)}
+        </label>
+      </div>
+    )
+  }
+
+  const archivoCell = (item) => {
+    const archivo = archivosMap[`${item._id}:archivo`]
+    if (archivo) return archivoSubido(item, 'archivo', archivo, 80)
+    const estaSubiendo = subiendo === `${item._id}:archivo`
     return (
       <label
         className={`btn btn-sm btn-outline-dark mb-0${soloVer || estaSubiendo ? ' disabled' : ''}`}
@@ -402,13 +454,7 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
             <i className="bi bi-upload" /> Subir
           </>
         )}
-        <input
-          type="file"
-          accept=".pdf,image/*,.xlsx,.xls,.csv,.doc,.docx"
-          hidden
-          disabled={soloVer || estaSubiendo}
-          onChange={e => { const f = e.target.files?.[0]; if (f) adjuntar(item._id, f); e.target.value = '' }}
-        />
+        {inputArchivo(item, 'archivo', soloVer || estaSubiendo)}
       </label>
     )
   }
@@ -924,7 +970,7 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
                 <th className="col-proveedor" style={thCentro}>Proveedor 3</th>
                 <th style={thCentro}>Precio 3</th>
                 <th style={thCentro}>Observaciones</th>
-                <th style={thCentro}>Presupuesto</th>
+                <th style={thCentro} title="El adjunto general; el presupuesto de cada proveedor va debajo de su nombre">Adjunto</th>
                 {puedeVolver && (
                   <th style={thCentro} title="Volver el ítem a análisis">
                     Volver
@@ -978,11 +1024,11 @@ export default function AnalizarItem({ soloVer: soloVerProp = false }) {
                         disabled={soloVer}
                       />
                     </td>
-                    <td style={tdCarga}>{provSelect(item, 'proveedor1')}</td>
+                    <td style={tdCarga}>{provSelect(item, 'proveedor1')}{archivoProveedor(item, 1)}</td>
                     <td style={tdCarga}>{precioInput(item, 'precio1')}</td>
-                    <td className="col-proveedor" style={tdCarga}>{provSelect(item, 'proveedor2')}</td>
+                    <td className="col-proveedor" style={tdCarga}>{provSelect(item, 'proveedor2')}{archivoProveedor(item, 2)}</td>
                     <td style={tdCarga}>{precioInput(item, 'precio2')}</td>
-                    <td className="col-proveedor" style={tdCarga}>{provSelect(item, 'proveedor3')}</td>
+                    <td className="col-proveedor" style={tdCarga}>{provSelect(item, 'proveedor3')}{archivoProveedor(item, 3)}</td>
                     <td style={tdCarga}>{precioInput(item, 'precio3')}</td>
                     <td style={tdCarga}>{observacionesInput(item)}</td>
                     <td style={tdCargaCentro}>{archivoCell(item)}</td>

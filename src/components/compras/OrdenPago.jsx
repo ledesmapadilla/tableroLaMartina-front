@@ -9,6 +9,8 @@ import { opcionElegida } from './precioElegido'
 import { usePermisos } from '../../context/permisos'
 import { fmtNro } from './nroPedido'
 import NumeroPedido, { ReferenciaMarcas } from './NumeroPedido'
+import CeldaAdjuntos from './CeldaAdjuntos'
+import { adjuntosDelItem } from './adjuntosItem'
 
 
 const fmtPrecio = (v) =>
@@ -158,6 +160,9 @@ export default function OrdenPago() {
       return updated
     }))
   }
+
+  // Para nombrar el presupuesto de cada proveedor en los adjuntos.
+  const razonSocial = (id) => proveedores.find(p => p._id === id)?.razonsocial || ''
 
   const provNombre = (id) => {
     if (!id) return '—'
@@ -574,21 +579,7 @@ export default function OrdenPago() {
                       {/* El presupuesto que subió el analista o el taller: el comprador
                           lo mira para decidir la compra, no lo cambia. */}
                       <td style={tdCentro}>
-                        {item.archivo?.url ? (
-                          <a
-                            href={item.archivo.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={item.archivo.nombre || 'Ver el adjunto'}
-                            className="d-inline-flex align-items-center gap-1 text-decoration-none"
-                            style={{ color: BORDO, fontWeight: 600 }}
-                          >
-                            <i className="bi bi-paperclip"></i>
-                            <span>Ver</span>
-                          </a>
-                        ) : (
-                          <Raya />
-                        )}
+                        <CeldaAdjuntos lista={adjuntosDelItem(item, razonSocial)} titulo={`Adjuntos · ${item.nombre_repuesto}`} />
                       </td>
                       <td style={tdCentro}>
                         <div className="d-flex justify-content-center gap-1">
@@ -689,21 +680,7 @@ export default function OrdenPago() {
                       {/* El presupuesto que subió el analista o el taller: el comprador
                           lo mira para decidir la compra, no lo cambia. */}
                       <td style={tdCentro}>
-                        {item.archivo?.url ? (
-                          <a
-                            href={item.archivo.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={item.archivo.nombre || 'Ver el adjunto'}
-                            className="d-inline-flex align-items-center gap-1 text-decoration-none"
-                            style={{ color: BORDO, fontWeight: 600 }}
-                          >
-                            <i className="bi bi-paperclip"></i>
-                            <span>Ver</span>
-                          </a>
-                        ) : (
-                          <Raya />
-                        )}
+                        <CeldaAdjuntos lista={adjuntosDelItem(item, razonSocial)} titulo={`Adjuntos · ${item.nombre_repuesto}`} />
                       </td>
                       <td style={tdCentro}>
                         <div className="d-flex justify-content-center">
