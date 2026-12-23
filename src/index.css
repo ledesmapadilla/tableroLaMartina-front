@@ -197,6 +197,15 @@ input[type="radio"] {
   cursor: pointer;
 }
 
+/* Radio de Bootstrap al revés: centro lleno y blanco alrededor (alto Rto. de
+   Variables) */
+.radio-punto-lleno .form-check-input[type="radio"]:checked {
+  background-color: #fff;
+  background-image: radial-gradient(circle, #0d6efd 0 45%, transparent 50%);
+  background-size: 100% 100%;
+  border-color: #0d6efd !important;
+}
+
 /* ── Checkbox cuadrado (Tarea pendiente) ── */
 #tareaPendiente {
   width: 1.4rem;

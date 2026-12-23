@@ -61,7 +61,7 @@ export const precioVigente = (variables, idTarea, cliente, fecha) => {
   // El bruto se guarda con el precio; si una carga vieja no lo tiene, se
   // rehace la misma cuenta que hace el backend.
   const bruto = vigentes[0]?.bruto;
-  const { cantAlto, netoAlto, brutoAlto } = vigentes[0];
+  const { cantAlto, netoAlto, brutoAlto, formaAlto } = vigentes[0];
   return {
     neto,
     bruto: Number.isFinite(bruto) ? bruto : redondear(neto / (1 - RETENCION)),
@@ -74,6 +74,7 @@ export const precioVigente = (variables, idTarea, cliente, fecha) => {
       : Number.isFinite(netoAlto)
       ? redondear(netoAlto / (1 - RETENCION))
       : null,
+    formaAlto: formaAlto || null,
   };
 };
 
@@ -84,9 +85,12 @@ export const precioVigente = (variables, idTarea, cliente, fecha) => {
  * paga por día: con objetivo 9, las primeras 8 del día van al neto normal y
  * de la novena en adelante, al neto de alto rendimiento.
  *
- * Pulverizado Jacto y Pulverizado FMC van distinto: si el día llega al
- * objetivo, todo lo del día va al neto de alto rendimiento; si no, todo al
- * normal.
+ * Desde el 23/12/2026 cada precio dice cómo se paga (`formaAlto`):
+ * "objetivo", como arriba, o "todo": si el día llega al objetivo, todo lo del
+ * día va al neto de alto rendimiento; si no, todo al normal.
+ *
+ * Las cargas anteriores no lo tienen y siguen con la regla por tarea: van
+ * como "todo" Pulverizado Jacto y Pulverizado FMC, y el resto como "objetivo".
  *
  * Pulverizado Nodriza va igual que Jacto y FMC desde el certificado de
  * octubre 2026 de Berdina (partes desde el 26/09/2026, cuando se cargó su
@@ -114,17 +118,19 @@ export const pagaAlto = (establecimiento, precio) =>
   precio.netoAlto !== null;
 
 // Cuánto del día va a cada precio. Con objetivo 9: hasta 8 al normal y el
-// resto al alto; en Jacto y FMC (y Nodriza desde el 26/09/2026), con 9 o más
-// todo al alto.
-export const esTodoElDia = (nombreTarea, fecha) => {
+// resto al alto; con la forma "todo", con 9 o más todo al alto. Sin forma
+// elegida (cargas viejas) decide el nombre de la tarea.
+export const esTodoElDia = (nombreTarea, fecha, formaAlto) => {
+  if (formaAlto) return formaAlto === "todo";
   const nombre = sinTildes(nombreTarea);
   if (TODO_EL_DIA.has(nombre)) return true;
   const desde = TODO_EL_DIA_DESDE[nombre];
   return Boolean(desde) && soloFecha(fecha) >= desde;
 };
 
-export const repartirDia = (cantidad, tope, nombreTarea, fecha) => {
-  if (esTodoElDia(nombreTarea, fecha)) {
+export const repartirDia = (cantidad, precio, nombreTarea, fecha) => {
+  const tope = precio.cantAlto;
+  if (esTodoElDia(nombreTarea, fecha, precio.formaAlto)) {
     return cantidad >= tope ? { normal: 0, alto: cantidad } : { normal: cantidad, alto: 0 };
   }
   const normal = Math.min(cantidad, Math.max(tope - 1, 0));
@@ -172,7 +178,7 @@ export const partesEnAltoRendimiento = (partes, variables, establecimiento) => {
   for (const dia of juntarPorDia(partes)) {
     const precio = precioVigente(variables, dia.idTarea, dia.cliente, dia.fecha);
     if (!pagaAlto(establecimiento, precio)) continue;
-    if (repartirDia(dia.cantidad, precio.cantAlto, dia.tarea, dia.fecha).alto > 0) dia.ids.forEach((id) => ids.add(id));
+    if (repartirDia(dia.cantidad, precio, dia.tarea, dia.fecha).alto > 0) dia.ids.forEach((id) => ids.add(id));
   }
   return ids;
 };
@@ -191,7 +197,7 @@ export const diasDeAltoRendimiento = (partes, variables, establecimiento, idPers
     const precio = precioVigente(variables, dia.idTarea, dia.cliente, dia.fecha);
     const conAlto = pagaAlto(establecimiento, precio);
     const { normal, alto } = conAlto
-      ? repartirDia(dia.cantidad, precio.cantAlto, dia.tarea, dia.fecha)
+      ? repartirDia(dia.cantidad, precio, dia.tarea, dia.fecha)
       : { normal: dia.cantidad, alto: 0 };
     dias.push({
       fecha: soloFecha(dia.fecha),

@@ -66,6 +66,19 @@ const brutoDesdeNeto = (neto) => {
 // confunda con el normal.
 const COLOR_ALTO = "#b45309";
 
+// Cómo se paga al llegar al objetivo (23/12/2026): se elige en cada precio.
+const FORMAS_ALTO = [
+  { valor: "objetivo", texto: "Por escalón", ayuda: "Del objetivo para arriba va al neto alto Rto.; lo anterior, al normal" },
+  { valor: "todo", texto: "Todo o nada", ayuda: "Si llega al objetivo, todo lo del día va al neto alto Rto." },
+];
+
+const tieneAlto = (v) => Number(v?.cantAlto) > 0 && v?.netoAlto != null && v.netoAlto !== "";
+
+// La forma de una carga: la elegida o, en las anteriores al 23/12/2026, la
+// que le toca por la tarea. Vacía si no tiene alto rendimiento.
+const formaDe = (v, nombreTarea) =>
+  !tieneAlto(v) ? "" : esTodoElDia(nombreTarea, hoyStr(), v.formaAlto) ? "todo" : "objetivo";
+
 // Para ordenar el historial y saber cuál rige: manda la vigencia, y si no está
 // cargada se cae a la fecha de carga.
 const cuandoRige = (v) => soloFecha(v.vigenciaDesde) || soloFecha(v.fecha) || "";
@@ -120,7 +133,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
     reset,
     watch,
     control,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm();
 
   // El bruto del modal se recalcula mientras se tipea el neto.
@@ -252,6 +265,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
       neto: "",
       cantAlto: "",
       netoAlto: "",
+      formaAlto: "",
       fecha: hoyStr(),
       vigenciaDesde: vigenciaSugerida,
     });
@@ -268,6 +282,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
       neto: carga.neto ?? "",
       cantAlto: carga.cantAlto ?? "",
       netoAlto: carga.netoAlto ?? "",
+      formaAlto: formaDe(carga, carga.tarea?.tarea),
       fecha: soloFecha(carga.fecha),
       vigenciaDesde: soloFecha(carga.vigenciaDesde),
     });
@@ -293,6 +308,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
       neto: f.vigente?.neto ?? "",
       cantAlto: f.vigente?.cantAlto ?? "",
       netoAlto: f.vigente?.netoAlto ?? "",
+      formaAlto: formaDe(f.vigente, f.tarea),
       fecha: hoyStr(),
       vigenciaDesde: vigenciaSugerida,
     });
@@ -307,6 +323,34 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
   };
 
   const onSubmit = async (data) => {
+    if (conAlto) {
+      const vacio = (v) => v === "" || v === null || v === undefined;
+      let falta = "";
+      if (tieneAlto(data)) {
+        if (!data.formaAlto) falta = "Elegí cómo se paga el alto rendimiento: por escalón o todo o nada.";
+      } else if (vacio(data.cantAlto) && vacio(data.netoAlto)) {
+        // Sin alto rendimiento no hay forma que guardar.
+        data = { ...data, formaAlto: "" };
+      } else if (data.formaAlto) {
+        falta = "Completá el objetivo y el neto de alto rendimiento.";
+      }
+      if (falta) {
+        Swal.fire({
+          icon: "warning",
+          title: "Faltan datos",
+          text: falta,
+          width: "320px",
+          confirmButtonColor: "#1e293b",
+        });
+        return;
+      }
+      // Corregir otra cosa de una carga vieja no le cambia la regla: si no se
+      // tocó la forma, sigue sin guardarse.
+      const original = editando && precios.find((p) => p._id === editando);
+      if (original && tieneAlto(original) && !original.formaAlto && !dirtyFields.formaAlto) {
+        data = { ...data, formaAlto: "" };
+      }
+    }
     try {
       const res = await fetch(editando ? `${API_VARIABLES}/${editando}` : API_VARIABLES, {
         method: editando ? "PUT" : "POST",
@@ -553,7 +597,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
       String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const normal = `<b>${formatPesos(v.neto)}</b>`;
     const alto = `<b style="color:${COLOR_ALTO}">${formatPesos(v.netoAlto)}</b>`;
-    const todo = esTodoElDia(f.tarea, new Date().toISOString());
+    const todo = esTodoElDia(f.tarea, hoyStr(), v.formaAlto);
     const casos = todo
       ? `<li>Con <b>menos de ${formatCantidad(n)}</b> en el día: todas al neto normal (${normal}).</li>
          <li>Con <b>${formatCantidad(n)} o más</b>: <b>todas</b> al neto de alto rendimiento (${alto}).</li>
@@ -941,10 +985,11 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
           </Modal.Title>
         </Modal.Header>
         <Form onSubmit={handleSubmit(onSubmit)}>
-          <Modal.Body className="p-4" style={{ overflow: "visible" }}>
-            <Row className="g-3">
+          <Modal.Body className="px-4 py-3" style={{ overflow: "visible" }}>
+            {/* Compacto, con letra y campos chicos, para que entre sin scroll. */}
+            <Row className="g-2">
               <Col md={12} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>
                   Tarea <span className="text-danger">*</span>
                 </Form.Label>
                 {/* Desplegable con buscador: la tarea se encuentra escribiendo
@@ -967,7 +1012,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                         disabled={Boolean(editando)}
                         invalido={!!errors.tarea}
                         className="rounded-3 text-center"
-                        style={{ fontSize: "0.85rem", height: "38px" }}
+                        style={{ fontSize: "0.76rem", height: "30px" }}
                         inputRef={field.ref}
                       />
                     )}
@@ -981,7 +1026,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                   )}
                 </div>
                 {tareaFija?.unidad && (
-                  <span className="text-muted d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                  <span className="text-muted d-block" style={{ fontSize: "0.66rem" }}>
                     Precio por {tareaFija.unidad.toLowerCase()}
                   </span>
                 )}
@@ -990,7 +1035,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
               {/* El cliente al que se le paga este precio, del padrón de
                   Altas › Clientes: no se escribe a mano. */}
               <Col md={12} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>
                   Cliente <span className="text-danger">*</span>
                 </Form.Label>
                 <div className="mx-auto" style={{ maxWidth: "240px" }}>
@@ -1008,7 +1053,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                         placeholder="— Seleccionar —"
                         invalido={!!errors.cliente}
                         className="rounded-3 text-center"
-                        style={{ fontSize: "0.85rem", height: "38px" }}
+                        style={{ fontSize: "0.76rem", height: "30px" }}
                         inputRef={field.ref}
                         title="El precio se aplica a los partes de este cliente"
                       />
@@ -1020,7 +1065,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                     </span>
                   )}
                 </div>
-                <span className="text-muted d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                <span className="text-muted d-block" style={{ fontSize: "0.66rem" }}>
                   ¿Falta uno? Se da de alta en Altas › Clientes
                 </span>
               </Col>
@@ -1028,23 +1073,24 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
               {/* Se carga el neto; el bruto es cuenta y va al lado, para ver
                   contra qué número se está cargando. */}
               <Col md={6} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>
                   $ neto normal <span className="text-danger">*</span>
                 </Form.Label>
                 {/* El signo va en el prefijo del campo: adentro es un number,
                     que no admite el 12.500,00 con separadores. */}
-                <InputGroup className="mx-auto" style={{ maxWidth: "165px" }}>
+                <InputGroup size="sm" className="mx-auto" style={{ maxWidth: "165px" }}>
                   <InputGroup.Text
                     className="bg-light text-muted fw-bold"
-                    style={{ fontSize: "0.85rem" }}
+                    style={{ fontSize: "0.76rem" }}
                   >
                     $
                   </InputGroup.Text>
                   <Form.Control
+                    size="sm"
                     type="number"
                     step="any"
                     className="text-center fw-bold"
-                    style={{ fontSize: "0.85rem", color: "#1b4332" }}
+                    style={{ fontSize: "0.76rem", color: "#1b4332" }}
                     {...register("neto", {
                       required: "Hay que cargar el neto",
                       min: { value: 0, message: "No puede ser negativo" },
@@ -1058,13 +1104,13 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
               </Col>
 
               <Col md={6} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">$ bruto normal</Form.Label>
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>$ bruto normal</Form.Label>
                 <div
                   className="rounded-3 d-flex align-items-center justify-content-center px-2 fw-bold mx-auto"
                   style={{
-                    height: "38px",
+                    height: "30px",
                     maxWidth: "165px",
-                    fontSize: "0.85rem",
+                    fontSize: "0.76rem",
                     backgroundColor: "#e8f5ee",
                     border: "1px solid #a7d8bf",
                     color: "#1b4332",
@@ -1074,7 +1120,7 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                   {formatPesos(brutoDesdeNeto(netoTipeado))}
                 </div>
                 {/* La cuenta a la vista, para saber contra qué se está cargando */}
-                <span className="text-muted d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                <span className="text-muted d-block" style={{ fontSize: "0.66rem" }}>
                   Bruto = neto / (1 - {String(RETENCION).replace(".", ",")})
                 </span>
               </Col>
@@ -1084,14 +1130,15 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
               {conAlto && (
                 <>
                   <Col md={12} className="text-center">
-                    <Form.Label className="fw-semibold small mb-1" style={{ color: COLOR_ALTO }}>
+                    <Form.Label className="fw-semibold mb-0" style={{ fontSize: "0.74rem", color: COLOR_ALTO }}>
                       Objetivo alto Rto.
                     </Form.Label>
                     <Form.Control
+                      size="sm"
                       type="number"
                       step="any"
                       className="rounded-3 text-center fw-bold mx-auto"
-                      style={{ fontSize: "0.85rem", maxWidth: "165px", color: COLOR_ALTO }}
+                      style={{ fontSize: "0.76rem", maxWidth: "165px", color: COLOR_ALTO }}
                       {...register("cantAlto", {
                         min: { value: 0, message: "No puede ser negativa" },
                       })}
@@ -1103,21 +1150,22 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                   </Col>
 
                   <Col md={6} className="text-center">
-                    <Form.Label className="fw-semibold small mb-1" style={{ color: COLOR_ALTO }}>
+                    <Form.Label className="fw-semibold mb-0" style={{ fontSize: "0.74rem", color: COLOR_ALTO }}>
                       $ neto alto Rto.
                     </Form.Label>
-                    <InputGroup className="mx-auto" style={{ maxWidth: "165px" }}>
+                    <InputGroup size="sm" className="mx-auto" style={{ maxWidth: "165px" }}>
                       <InputGroup.Text
                         className="bg-light text-muted fw-bold"
-                        style={{ fontSize: "0.85rem" }}
+                        style={{ fontSize: "0.76rem" }}
                       >
                         $
                       </InputGroup.Text>
                       <Form.Control
+                        size="sm"
                         type="number"
                         step="any"
                         className="text-center fw-bold"
-                        style={{ fontSize: "0.85rem", color: COLOR_ALTO }}
+                        style={{ fontSize: "0.76rem", color: COLOR_ALTO }}
                         {...register("netoAlto", {
                           min: { value: 0, message: "No puede ser negativo" },
                         })}
@@ -1130,15 +1178,15 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                   </Col>
 
                   <Col md={6} className="text-center">
-                    <Form.Label className="fw-semibold small mb-1" style={{ color: COLOR_ALTO }}>
+                    <Form.Label className="fw-semibold mb-0" style={{ fontSize: "0.74rem", color: COLOR_ALTO }}>
                       $ bruto alto Rto.
                     </Form.Label>
                     <div
                       className="rounded-3 d-flex align-items-center justify-content-center px-2 fw-bold mx-auto"
                       style={{
-                        height: "38px",
+                        height: "30px",
                         maxWidth: "165px",
-                        fontSize: "0.85rem",
+                        fontSize: "0.76rem",
                         backgroundColor: "#fef3c7",
                         border: "1px solid #fcd34d",
                         color: COLOR_ALTO,
@@ -1148,43 +1196,70 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                       {formatPesos(brutoDesdeNeto(netoAltoTipeado))}
                     </div>
                   </Col>
+
+                  {/* Los dos círculos: se activa uno solo */}
+                  <Col md={12} className="text-center">
+                    <div className="d-flex justify-content-center gap-3 mt-1">
+                      {FORMAS_ALTO.map((o) => (
+                        <Form.Check
+                          key={o.valor}
+                          type="radio"
+                          id={`forma-alto-${o.valor}`}
+                          value={o.valor}
+                          label={
+                            <>
+                              <span className="fw-semibold">{o.texto}</span>
+                              <span className="text-muted d-block" style={{ fontSize: "0.66rem", lineHeight: 1.2 }}>
+                                ({o.ayuda})
+                              </span>
+                            </>
+                          }
+                          className="text-start mb-0 radio-punto-lleno"
+                          style={{ fontSize: "0.76rem", color: COLOR_ALTO, flex: "1 1 0" }}
+                          {...register("formaAlto")}
+                        />
+                      ))}
+                    </div>
+                  </Col>
                 </>
               )}
 
               <Col md={6} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>
                   Fecha <span className="text-danger">*</span>
                 </Form.Label>
                 <Form.Control
+                  size="sm"
                   type="date"
                   className="rounded-3 text-center mx-auto"
-                  style={{ fontSize: "0.85rem", maxWidth: "165px" }}
+                  style={{ fontSize: "0.76rem", maxWidth: "165px" }}
                   {...register("fecha", { required: "Falta la fecha" })}
                   isInvalid={!!errors.fecha}
                 />
                 <Form.Control.Feedback type="invalid" style={{ fontSize: "0.78rem" }}>
                   {errors.fecha?.message}
                 </Form.Control.Feedback>
-                <span className="text-muted d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                <span className="text-muted d-block" style={{ fontSize: "0.66rem" }}>
                   Cuándo se cargó el valor
                 </span>
               </Col>
 
               <Col md={6} className="text-center">
-                <Form.Label className="fw-semibold text-dark small mb-1">
+                <Form.Label className="fw-semibold text-dark mb-0" style={{ fontSize: "0.74rem" }}>
                   Vigencia desde <span className="text-danger">*</span>
                 </Form.Label>
                 <Form.Control
+                  size="sm"
                   type="date"
                   className="rounded-3 text-center mx-auto"
-                  style={{ fontSize: "0.85rem", maxWidth: "165px" }}
+                  style={{ fontSize: "0.76rem", maxWidth: "165px" }}
                   {...register("vigenciaDesde", { required: "Falta la fecha de vigencia" })}
                   isInvalid={!!errors.vigenciaDesde}
                 />
                 <Form.Control.Feedback type="invalid" style={{ fontSize: "0.78rem" }}>
                   {errors.vigenciaDesde?.message}
                 </Form.Control.Feedback>
-                <span className="text-muted d-block mt-1" style={{ fontSize: "0.72rem" }}>
+                <span className="text-muted d-block" style={{ fontSize: "0.66rem" }}>
                   Desde cuándo se aplica
                 </span>
               </Col>
@@ -1328,6 +1403,11 @@ function ProduccionVariables({ establecimiento = "caspinchango" }) {
                     <>
                       <td className="fw-bold col-bordes-fuertes" style={{ color: COLOR_ALTO }}>
                         {formatCantidad(h.cantAlto)}
+                        {tieneAlto(h) && (
+                          <span className="d-block fw-normal" style={{ fontSize: "0.62rem" }}>
+                            {FORMAS_ALTO.find((o) => o.valor === formaDe(h, historialAbierto.tarea))?.texto}
+                          </span>
+                        )}
                       </td>
                       <td className="fw-bold" style={{ color: COLOR_ALTO }}>
                         {formatPesos(h.netoAlto)}
