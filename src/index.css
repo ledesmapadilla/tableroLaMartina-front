@@ -128,6 +128,17 @@ main {
 .tabla-informe tbody tr.fila-corte > td {
   border-top: 2px solid #000;
 }
+/* El espacio entre una auditoría de gasoil y la siguiente: del color de la
+   página y sin líneas a los costados, también con el mouse encima. */
+.tabla-informe tbody tr.fila-separador > td,
+.tabla-informe tbody tr.fila-separador:hover:not(.fila-total) > td {
+  height: 10px;
+  padding: 0;
+  line-height: 0;
+  background-color: #f8f9fa;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
 /* Va después de la cebra: la fila que se está editando manda sobre el fondo
    alternado. */
 .tabla-informe tbody tr.fila-editando > td {

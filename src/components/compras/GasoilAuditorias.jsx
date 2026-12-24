@@ -476,6 +476,15 @@ export default function GasoilAuditorias() {
   const claseFila = (a, n) =>
     a.cargas[n + 1] && a.cargas[n + 1].campo !== a.cargas[n].campo ? 'fila-fin-grupo' : undefined
 
+  // El espacio entre una auditoría y la siguiente (23/12/2026). Va en las tres
+  // tablas, para que las filas sigan parejas.
+  const separador = (a, i, colSpan) =>
+    i > 0 && (
+      <tr key={`sep-${a._id}`} className="fila-separador" aria-hidden="true">
+        <td colSpan={colSpan}></td>
+      </tr>
+    )
+
   // El nombre del tanque, con "Infinia" en su color (27/10/2026).
   const nombreTanque = (idCampo, tipo) => {
     const titulo = campoGasoil(idCampo)?.titulo || idCampo
@@ -719,8 +728,9 @@ export default function GasoilAuditorias() {
                       </td>
                     </tr>
                   ) : (
-                    lista.map((a) =>
-                      a.cargas.map((c, n) => {
+                    lista.map((a, i) => [
+                      separador(a, i, columnas),
+                      ...a.cargas.map((c, n) => {
                         const campo = campoGasoil(c.campo)
                         const cargada = c.litros !== null && c.litros !== undefined
                         // La primera fila de cada pedido lleva la fecha y el
@@ -786,8 +796,8 @@ export default function GasoilAuditorias() {
                             )}
                           </tr>
                         )
-                      })
-                    )
+                      }),
+                    ])
                   )}
                 </tbody>
               </Table>
@@ -813,8 +823,9 @@ export default function GasoilAuditorias() {
                         </td>
                       </tr>
                     ) : (
-                      lista.map((a) =>
-                        a.cargas.map((c, n) => (
+                      lista.map((a, i) => [
+                        separador(a, i, 1),
+                        ...a.cargas.map((c, n) => (
                           <tr
                             key={`${a._id}-${c.campo}-${c.tipo}`}
                             className={claseFila(a, n)}
@@ -822,8 +833,8 @@ export default function GasoilAuditorias() {
                           >
                             <td style={tdCentro}>{celdaResultado(a, c)}</td>
                           </tr>
-                        ))
-                      )
+                        )),
+                      ])
                     )}
                   </tbody>
                 </Table>
@@ -851,8 +862,9 @@ export default function GasoilAuditorias() {
                         </td>
                       </tr>
                     ) : (
-                      lista.map((a) =>
-                        a.cargas.map((c, n) => (
+                      lista.map((a, i) => [
+                        separador(a, i, 1),
+                        ...a.cargas.map((c, n) => (
                           <tr
                             key={`${a._id}-${c.campo}-${c.tipo}`}
                             className={claseFila(a, n)}
@@ -860,8 +872,8 @@ export default function GasoilAuditorias() {
                           >
                             <td style={td}>{celdaComentario(a, c)}</td>
                           </tr>
-                        ))
-                      )
+                        )),
+                      ])
                     )}
                   </tbody>
                 </Table>
