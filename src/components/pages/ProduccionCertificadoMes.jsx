@@ -395,10 +395,11 @@ const lotesDelParte = (p) => {
   return (p?.lote || "").trim() ? [{ lote: p.lote, terminado: Boolean(p.terminado) }] : [];
 };
 
-// En herbicida y desmalezado el lote es obligatorio (10/12/2026). Si no
+// En herbicida, desmalezado (10/12/2026) y pulverizado con arco (24/12/2026)
+// el lote es obligatorio. Si no
 // corresponde ninguno se elige "-", que es una opción más de la lista.
 const SIN_LOTE = "-";
-const TAREAS_CON_LOTE_OBLIGATORIO = ["herbicida", "desmalezado"];
+const TAREAS_CON_LOTE_OBLIGATORIO = ["herbicida", "desmalezado", "pulverizado con arco"];
 const pideLote = (nombreTarea) => {
   const limpio = (nombreTarea || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return TAREAS_CON_LOTE_OBLIGATORIO.some((t) => limpio.includes(t));

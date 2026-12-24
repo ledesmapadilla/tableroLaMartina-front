@@ -39,13 +39,14 @@ const sinAcentos = (t) =>
   (t || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
 /**
- * Herbicida, desmalezado y fertilización (07/10/2026) de San Pablo se pagan
+ * Herbicida, desmalezado, fertilización (07/10/2026) y pulverizado con arco
+ * (24/12/2026) de San Pablo se pagan
  * por lote terminado: la cantidad no se carga día a día, la escribe el
  * reparto cuando se termina el lote (`repartido`), en proporción a las horas de cada jornada.
  */
 export const esTareaPorLote = (p) =>
   p?.establecimiento === "san-pablo" &&
-  ["herbicida", "desmalezado", "fertilizacion"].some((t) => sinAcentos(p.tarea?.tarea).includes(t));
+  ["herbicida", "desmalezado", "fertilizacion", "pulverizado con arco"].some((t) => sinAcentos(p.tarea?.tarea).includes(t));
 
 /**
  * Si el parte cuenta para medir producción (rendimiento y litros por unidad).

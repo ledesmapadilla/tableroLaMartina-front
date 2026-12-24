@@ -40,7 +40,7 @@ Todo sale de props de `ProduccionCertificadoMes`, con las listas en `App.jsx`:
   (22:00 → 02:00 y después 03:00 → 06:00 es válido). Está en los dos lados:
   `tramosSeSolapan` en `partes.controller.js` y en `ProduccionCertificadoMes.jsx`.
   Prueba: `node scripts/_pruebaTramos.mjs` (back, 16 casos, no toca la base).
-- **`conEstado` + `tareasConEstado`** (`herbicida`, `desmalezado`, `fertilizacion` desde el 07/10/2026; el
+- **`conEstado` + `tareasConEstado`** (`herbicida`, `desmalezado`, `fertilizacion` desde el 07/10/2026, `pulverizado con arco` desde el 24/12/2026; el resto del
   `pulverizado` salió el 25/09/2026) — el círculo verde / rojo del parte (`terminado`). En las
   demás tareas se ve gris y no se puede tocar. El lote terminado se muestra en
   blanco sobre verde.
@@ -57,7 +57,7 @@ Todo sale de props de `ProduccionCertificadoMes`, con las listas en `App.jsx`:
   botón apagado (`soloLectura` en `CirculoEstado`) para que se lea igual que el
   resto de la fila. Por eso ya no existe `PUT /api/partes/:id/terminado`:
   `terminado` viaja en el parte, como cualquier otro campo.
-- **`tareasSinCantidad`** (`desmalezado`, `herbicida`, `fertilizacion`) — la cantidad no es
+- **`tareasSinCantidad`** (`desmalezado`, `herbicida`, `fertilizacion`, `pulverizado con arco`) — la cantidad no es
   obligatoria en esas tareas; en el resto sí. El backend controla lo mismo
   (`faltaLaCantidad`).
 - **El desmalezado va con la medida del lote** (23/09/2026, regla del
@@ -87,7 +87,8 @@ buscar el lote por nombre normalizado.
 
 ## El pago por lote terminado
 
-Hecho el 18/09/2026. El herbicida, el desmalezado y (desde el 07/10/2026) la
+Hecho el 18/09/2026. El herbicida, el desmalezado, (desde el 24/12/2026) el
+pulverizado con arco y (desde el 07/10/2026) la
 fertilización no se pagan
 por jornada: se pagan cuando el lote queda terminado. El círculo verde de la
 parte marca ese momento y dispara el reparto al guardarlo.
