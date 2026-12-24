@@ -25,8 +25,7 @@ ruta `/api/ingresos-sanpablo`). Cada documento tiene `cosecha` y `tipo`.
   (CC del padrón con ese equipo), fecha, quién lo ingresa (supervisores,
   `utils/supervisores.js`), revisada y plan de mantenimiento (círculo azul sí /
   rojo no), observaciones. Los carros cargan además la cantidad de escaleras y
-  la fecha de egreso (`fechaEgreso`, opcional, no anterior al ingreso), y
-  entran una sola vez por cosecha.
+  la fecha de egreso (`fechaEgreso`, opcional, no anterior al ingreso).
 - **Escaleras** (`IngresosEscaleras.jsx`), cinco clases de filas:
   - de un carro (`origen` = ingreso del carro): se crean, cambian y borran con
     el carro; acá se cargan sanas, rotas y reparadas.
@@ -37,6 +36,13 @@ ruta `/api/ingresos-sanpablo`). Cada documento tiene `cosecha` y `tipo`.
     una **salida** en Carros porta escaleras (`salida`, `origen` = retiro), que
     solo se toca desde Escaleras.
   - bajas (`baja`): fecha, cantidad, motivo, quién las desecha, a quién se avisa.
+
+  **Entradas y salidas de un carro** (24/12/2026): un carro entra y sale las
+  veces que haga falta en la cosecha, alternando (`controlarMovimientoCarro` en
+  el back, `utils/movimientosCarro.js` en el front; por fecha y, el mismo día,
+  por orden de carga). Puede entrar y salir vacío (cantidad 0). El botón
+  **Carros porta escaleras** da en cada carro la Entrada o la Salida que le
+  toca y su Historial. El "S/N" no se controla.
 
   Retiros y bajas no pueden sacar más escaleras de las que quedan en la
   cosecha. El historial muestra, por supervisor, retiradas de la cosecha

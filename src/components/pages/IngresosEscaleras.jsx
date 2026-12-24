@@ -7,6 +7,7 @@ import { exportarPlanilla } from "../../helpers/excel";
 import { usePermisos } from "../../context/permisos";
 import { cosechaDeParam } from "../../utils/cosechas";
 import { compararCarros, esSinNumero } from "../../utils/ordenCC";
+import { movimientosDeCarro, ultimoMovimiento } from "../../utils/movimientosCarro";
 import { useSupervisores, opcionesSupervisor } from "../../utils/supervisores";
 import NavbarSanPablo from "../shared/NavbarSanPablo";
 import { CeldaFrente, SelectFrente, ModalAltaFrente } from "../shared/FrenteSanPablo";
@@ -234,7 +235,9 @@ export default function IngresosEscaleras({ icono }) {
     setForm({ fechaIngreso: hoy(), cantidadEscaleras: "", ingresadoPor: "", observaciones: "" });
   };
 
-  const abrirSinCarro = () => {
+  // Con `carro`, desde Carros porta escaleras (24/12/2026): la entrada o la
+  // salida de ese carro, que queda fijo en el formulario.
+  const abrirSinCarro = (carro = null) => {
     setModo("sinCarro");
     setEditando(null);
     setForm({
@@ -243,18 +246,20 @@ export default function IngresosEscaleras({ icono }) {
       ingresadoPor: "",
       frente: "",
       encargado: "",
-      cc: "",
+      cc: carro?._id || "",
+      carroFijo: carro?.cc || "",
       observaciones: "",
     });
   };
 
-  const abrirRetiro = () => {
+  const abrirRetiro = (carro = null) => {
     setModo("retiro");
     setEditando(null);
     setForm({
       fechaIngreso: hoy(),
       ingresadoPor: "",
-      cc: "",
+      cc: carro?._id || "",
+      carroFijo: carro?.cc || "",
       frente: "",
       encargado: "",
       cantidadEscaleras: "",
@@ -363,7 +368,9 @@ export default function IngresosEscaleras({ icono }) {
     e.preventDefault();
     const eraEdicion = Boolean(editando);
     // "S/N" es un ingreso sin carro.
-    const datos = form.cc === SIN_NUMERO ? { ...form, cc: null } : form;
+    const datos = { ...form, cc: form.cc === SIN_NUMERO ? null : form.cc };
+    // Solo es de la pantalla: el carro que vino elegido del listado.
+    delete datos.carroFijo;
     if (modo === "carroNuevo") {
       try {
         if (eraEdicion)
@@ -643,19 +650,74 @@ export default function IngresosEscaleras({ icono }) {
       ],
     },
   };
-  const verHistorial = historial && HISTORIALES[historial];
+  // Un carro entra y sale las veces que haga falta, alternando (24/12/2026):
+  // está adentro si lo último que hizo fue entrar.
+  const estaAdentro = (c) => {
+    const ultimo = ultimoMovimiento(ingresos, c._id);
+    return Boolean(ultimo) && !ultimo.retiro;
+  };
+  const abrirMovimiento = (c) => (estaAdentro(c) ? abrirRetiro(c) : abrirSinCarro(c));
 
-  // En un retiro: los carros que todavía no se llevaron escaleras en la cosecha
-  // (el del retiro que se edita sigue estando).
+  // El historial de un carro (24/12/2026), "carro:<id>": sus entradas y
+  // salidas en la cosecha, con el movimiento que le toca. Se abre desde el
+  // listado de carros y al cerrarlo se vuelve ahí.
+  const historialDeCarro = (id) => {
+    const c = carros.find((x) => x._id === id);
+    if (!c) return null;
+    const adentro = estaAdentro(c);
+    return {
+      titulo: `Historial del carro ${c.cc}`,
+      color: COLOR,
+      filas: movimientosDeCarro(ingresos, id).reverse(),
+      campoCant: "cantidadEscaleras",
+      rotuloCant: "Escaleras",
+      conSigno: true,
+      sinTotal: true,
+      volverA: "carros",
+      vacio: "Todavía no entró ni salió en esta cosecha",
+      columnas: [
+        [
+          "Movimiento",
+          (i) => (
+            <span
+              className="px-2 rounded-pill text-nowrap"
+              style={{
+                backgroundColor: i.retiro ? "#ffedd5" : "#dcfce7",
+                color: i.retiro ? NARANJA : VERDE,
+                fontSize: "0.66rem",
+                fontWeight: 600,
+              }}
+            >
+              {i.retiro ? "Salida" : i.carroNuevo ? "Entrada · carro nuevo" : "Entrada"}
+            </span>
+          ),
+        ],
+        ["Frente", (i) => <CeldaFrente frente={i.frente} />],
+        ["Encargado", (i) => i.encargado || <Raya />],
+        ["Quién", (i) => i.ingresadoPor || <Raya />],
+        ["Observaciones", (i) => i.observaciones || <Raya />],
+      ],
+      cargar: {
+        texto: adentro ? "Nueva salida" : "Nueva entrada",
+        color: adentro ? NARANJA : AZUL,
+        abrir: () => abrirMovimiento(c),
+      },
+    };
+  };
+  const verHistorial =
+    historial &&
+    (historial.startsWith("carro:") ? historialDeCarro(historial.slice("carro:".length)) : HISTORIALES[historial]);
+
+  // En un retiro: los carros que no están ya afuera (el del retiro que se
+  // edita sigue estando). El "S/N" no es un carro: siempre se puede elegir.
   const carrosLibres = carros.filter(
-    (c) => !ingresos.some((i) => i.retiro && i.cc?._id === c._id && i._id !== editando?._id)
+    (c) =>
+      esSinNumero(c.cc) || editando?.cc?._id === c._id || !ultimoMovimiento(ingresos, c._id)?.retiro
   );
 
-  // En un ingreso: los carros que todavía no entraron en la cosecha (el del
-  // ingreso que se edita sigue estando). Un carro entra una sola vez.
-  const carrosSinEntrar = carros.filter(
-    (c) => !ingresos.some((i) => !i.nuevas && !sale(i) && i.cc?._id === c._id && i._id !== editando?._id)
-  );
+  // En un ingreso: los carros que no están ya adentro (el del ingreso que se
+  // edita sigue estando).
+  const carrosSinEntrar = carros.filter((c) => editando?.cc?._id === c._id || !estaAdentro(c));
 
   // En el modal de un carro de la página vieja: las que falta clasificar como
   // sanas o rotas. El ingreso ya no las pregunta (27/10/2026).
@@ -755,8 +817,11 @@ export default function IngresosEscaleras({ icono }) {
   );
 
   // En el ingreso de un carro vale 0: entra sin escaleras (09/12/2026). Sin
-  // carro (S/N) o en las nuevas, alguna tiene que haber.
-  const minCantidad = modo === "sinCarro" && form?.cc && form.cc !== SIN_NUMERO ? 0 : 1;
+  // carro (S/N) o en las nuevas, alguna tiene que haber. También puede salir
+  // vacío (24/12/2026).
+  const conCarroPropio =
+    Boolean(form?.cc) && form.cc !== SIN_NUMERO && !esSinNumero(carros.find((c) => c._id === form.cc)?.cc);
+  const minCantidad = (modo === "sinCarro" || modo === "retiro") && conCarroPropio ? 0 : 1;
   const campoCantidad = (
     <Col xs={6}>
       <Form.Label className="fw-semibold text-dark small mb-1">
@@ -856,11 +921,15 @@ export default function IngresosEscaleras({ icono }) {
       : modo === "retiro"
       ? editando
         ? "Editar retiro de escaleras"
-        : "Retiro de escaleras"
+        : form?.carroFijo
+          ? `Salida del carro ${form.carroFijo}`
+          : "Retiro de escaleras"
       : modo === "sinCarro"
       ? editando
         ? "Editar ingreso de escaleras"
-        : "Ingreso de escaleras"
+        : form?.carroFijo
+          ? `Entrada del carro ${form.carroFijo}`
+          : "Ingreso de escaleras"
       : modo === "carroNuevo"
         ? editando
           ? `Editar carro nuevo ${editando.cc?.cc || ""}`
@@ -971,8 +1040,8 @@ export default function IngresosEscaleras({ icono }) {
                 no confundirlo con Reparación carros. */}
             {botonEncabezado("Reparación escaleras", "bi-wrench-adjustable", abrirReparacion, VIOLETA)}
             {botonEncabezado("Baja de escaleras", "bi-trash3", abrirBaja, ROJO)}
-            {botonEncabezado("Retiro de escaleras", "bi-box-arrow-right", abrirRetiro, NARANJA)}
-            {botonEncabezado("Ingreso", "bi-box-arrow-in-down", abrirSinCarro, AZUL)}
+            {botonEncabezado("Retiro de escaleras", "bi-box-arrow-right", () => abrirRetiro(), NARANJA)}
+            {botonEncabezado("Ingreso", "bi-box-arrow-in-down", () => abrirSinCarro(), AZUL)}
             <Button
               size="sm"
               onClick={exportarExcel}
@@ -1555,6 +1624,7 @@ export default function IngresosEscaleras({ icono }) {
                       style={{ ...campo, color: form.cc ? TEXTO : GRIS_CLARO }}
                       value={form.cc}
                       onChange={(e) => setForm({ ...form, cc: e.target.value })}
+                      disabled={Boolean(form.carroFijo)}
                       required
                     >
                       <option value="">Elegir carro…</option>
@@ -1637,6 +1707,7 @@ export default function IngresosEscaleras({ icono }) {
                       style={{ ...campo, maxWidth: "180px", color: form.cc ? TEXTO : GRIS_CLARO }}
                       value={form.cc}
                       onChange={(e) => setForm({ ...form, cc: e.target.value })}
+                      disabled={Boolean(form.carroFijo)}
                       required
                     >
                       <option value="">Elegir carro…</option>
@@ -1651,7 +1722,7 @@ export default function IngresosEscaleras({ icono }) {
                       <div className="text-muted mt-1" style={{ fontSize: "0.72rem" }}>
                         {carros.length === 0
                           ? `No hay CC con equipo ${EQUIPO_CARRO} en Centros de costo.`
-                          : `Todos los carros ya tienen un retiro en la cosecha ${cosecha}.`}
+                          : `Todos los carros ya salieron en la cosecha ${cosecha}.`}
                       </div>
                     )}
                   </Col>
@@ -1767,12 +1838,13 @@ export default function IngresosEscaleras({ icono }) {
 
       {/* Carros porta escaleras (09/12/2026): todos los del padrón, con quién
           construyó los nuevos y dónde está cada uno en la cosecha. Los nuevos
-          se cargan, corrigen y borran desde acá. */}
+          se cargan, corrigen y borran desde acá. Desde el 24/12/2026 cada uno
+          tiene la entrada o la salida que le toca y su historial. */}
       <Modal
         show={historial === "carros"}
         onHide={() => setHistorial(null)}
         centered
-        size="lg"
+        size="xl"
         contentClassName="border-0 shadow-lg rounded-4"
       >
         <Modal.Header
@@ -1827,15 +1899,15 @@ export default function IngresosEscaleras({ icono }) {
                 ) : (
                   <>
                     {listaCarros.map((c, n) => {
-                      const delCarro = ingresos.filter((i) => i.cc?._id === c._id);
+                      const delCarro = movimientosDeCarro(ingresos, c._id);
                       const nuevo = delCarro.find((i) => i.carroNuevo);
-                      const entrada = delCarro.find((i) => !sale(i) && !i.nuevas);
-                      const salida = delCarro.find((i) => i.retiro);
-                      const estado = salida
-                        ? { texto: `Retirado ${fechaCorta(salida.fechaIngreso)}`, fondo: "#ffedd5", color: NARANJA }
-                        : entrada
-                          ? { texto: `En San Pablo desde ${fechaCorta(entrada.fechaIngreso)}`, fondo: "#dcfce7", color: VERDE }
-                          : { texto: "Sin entrar", fondo: "#f1f5f9", color: "#64748b" };
+                      const ultimo = delCarro.at(-1);
+                      const adentro = Boolean(ultimo) && !ultimo.retiro;
+                      const estado = !ultimo
+                        ? { texto: "Sin entrar", fondo: "#f1f5f9", color: "#64748b" }
+                        : adentro
+                          ? { texto: `En San Pablo desde ${fechaCorta(ultimo.fechaIngreso)}`, fondo: "#dcfce7", color: VERDE }
+                          : { texto: `Retirado ${fechaCorta(ultimo.fechaIngreso)}`, fondo: "#ffedd5", color: NARANJA };
                       return (
                         <tr key={c._id}>
                           <td style={{ ...tdCentro, color: "#64748b" }}>{n + 1}</td>
@@ -1854,28 +1926,61 @@ export default function IngresosEscaleras({ icono }) {
                             </span>
                           </td>
                           <td style={tdCentro}>
-                            {nuevo ? (
-                              <div className="d-flex justify-content-center align-items-center" style={{ gap: "6px" }}>
-                                <BotonAccion
-                                  icono="bi-pencil"
-                                  titulo={sinEditar ? "Sin permiso para editar" : "Editar"}
-                                  variante="primary"
-                                  onClick={() => desdeHistorial(() => abrirEditar(nuevo))}
-                                  deshabilitado={sinEditar}
-                                />
-                                <BotonAccion
-                                  icono="bi-trash"
-                                  titulo={sinEditar ? "Sin permiso para editar" : "Borrar"}
-                                  variante="danger"
-                                  onClick={() => desdeHistorial(() => eliminar(nuevo))}
-                                  deshabilitado={sinEditar}
-                                />
-                              </div>
-                            ) : (
-                              // Los que no se construyeron en esta cosecha se
-                              // administran en Altas › CC.
-                              <Raya />
-                            )}
+                            <div className="d-flex justify-content-start align-items-center" style={{ gap: "6px" }}>
+                              <Button
+                                size="sm"
+                                onClick={() => desdeHistorial(() => abrirMovimiento(c))}
+                                disabled={sinEditar || cargando}
+                                title={
+                                  sinEditar
+                                    ? "Sin permiso para editar"
+                                    : adentro
+                                      ? "Registrar la salida del carro"
+                                      : "Registrar la entrada del carro"
+                                }
+                                className={`${claseBoton} justify-content-center`}
+                                style={{
+                                  ...estiloBoton,
+                                  width: "78px",
+                                  backgroundColor: adentro ? NARANJA : AZUL,
+                                  borderColor: adentro ? NARANJA : AZUL,
+                                }}
+                              >
+                                <i className={`bi ${adentro ? "bi-box-arrow-right" : "bi-box-arrow-in-down"}`}></i>
+                                <span>{adentro ? "Salida" : "Entrada"}</span>
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline-secondary"
+                                onClick={() => setHistorial(`carro:${c._id}`)}
+                                title="Entradas y salidas del carro en la cosecha"
+                                className={claseBoton}
+                                style={estiloBoton}
+                              >
+                                <i className="bi bi-clock-history"></i>
+                                <span>Historial</span>
+                              </Button>
+                              {/* Los que no se construyeron en esta cosecha se
+                                  corrigen y borran en Altas › CC. */}
+                              {nuevo && (
+                                <>
+                                  <BotonAccion
+                                    icono="bi-pencil"
+                                    titulo={sinEditar ? "Sin permiso para editar" : "Editar el carro nuevo"}
+                                    variante="primary"
+                                    onClick={() => desdeHistorial(() => abrirEditar(nuevo))}
+                                    deshabilitado={sinEditar}
+                                  />
+                                  <BotonAccion
+                                    icono="bi-trash"
+                                    titulo={sinEditar ? "Sin permiso para editar" : "Borrar el carro nuevo"}
+                                    variante="danger"
+                                    onClick={() => desdeHistorial(() => eliminar(nuevo))}
+                                    deshabilitado={sinEditar}
+                                  />
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1906,7 +2011,7 @@ export default function IngresosEscaleras({ icono }) {
           se borran; al tocar una acción se cierra. */}
       <Modal
         show={Boolean(verHistorial)}
-        onHide={() => setHistorial(null)}
+        onHide={() => setHistorial(verHistorial?.volverA || null)}
         centered
         size="lg"
         scrollable
@@ -1941,7 +2046,11 @@ export default function IngresosEscaleras({ icono }) {
                     disabled={sinEditar}
                     title={sinEditar ? "Sin permiso para editar" : verHistorial.cargar.texto}
                     className={claseBoton}
-                    style={{ ...estiloBoton, backgroundColor: verHistorial.color, borderColor: verHistorial.color }}
+                    style={{
+                      ...estiloBoton,
+                      backgroundColor: verHistorial.cargar.color || verHistorial.color,
+                      borderColor: verHistorial.cargar.color || verHistorial.color,
+                    }}
                   >
                     <i className="bi bi-plus-lg"></i>
                     <span>{verHistorial.cargar.texto}</span>
@@ -1953,7 +2062,7 @@ export default function IngresosEscaleras({ icono }) {
                   <thead>
                     <tr>
                       <th style={thCentro}>Fecha</th>
-                      <th style={thCentro}>Cant.</th>
+                      <th style={thCentro}>{verHistorial.rotuloCant || "Cant."}</th>
                       {verHistorial.columnas.map(([titulo]) => (
                         <th key={titulo} style={th}>
                           {titulo}
@@ -1974,7 +2083,14 @@ export default function IngresosEscaleras({ icono }) {
                         {verHistorial.filas.map((i) => (
                           <tr key={i._id}>
                             <td style={{ ...tdCentro, whiteSpace: "nowrap" }}>{fechaCorta(i.fechaIngreso)}</td>
-                            <td style={{ ...tdCentro, fontWeight: 700, color: verHistorial.color }}>
+                            <td
+                              style={{
+                                ...tdCentro,
+                                fontWeight: 700,
+                                color: verHistorial.conSigno && sale(i) ? NARANJA : verHistorial.color,
+                              }}
+                            >
+                              {verHistorial.conSigno && sale(i) && i[verHistorial.campoCant] > 0 && "−"}
                               {i[verHistorial.campoCant] ?? <Raya />}
                             </td>
                             {verHistorial.columnas.map(([titulo, celda]) => (
@@ -1991,25 +2107,31 @@ export default function IngresosEscaleras({ icono }) {
                                   onClick={() => desdeHistorial(() => abrirEditar(i))}
                                   deshabilitado={sinEditar}
                                 />
-                                <BotonAccion
-                                  icono="bi-trash"
-                                  titulo={sinEditar ? "Sin permiso para editar" : "Borrar"}
-                                  variante="danger"
-                                  // Se cierra antes de preguntar, como al editar.
-                                  onClick={() => desdeHistorial(() => eliminar(i))}
-                                  deshabilitado={sinEditar}
-                                />
+                                {/* Las de un carro de la página vieja no se
+                                    borran desde acá, como en la tabla. */}
+                                {modoDe(i) !== "carro" && (
+                                  <BotonAccion
+                                    icono="bi-trash"
+                                    titulo={sinEditar ? "Sin permiso para editar" : "Borrar"}
+                                    variante="danger"
+                                    // Se cierra antes de preguntar, como al editar.
+                                    onClick={() => desdeHistorial(() => eliminar(i))}
+                                    deshabilitado={sinEditar}
+                                  />
+                                )}
                               </div>
                             </td>
                           </tr>
                         ))}
-                        <tr className="fila-total">
-                          <td style={{ ...tdCentro, fontWeight: 700, color: COLOR }}>TOTAL</td>
-                          <td style={{ ...tdCentro, fontWeight: 700, color: verHistorial.color }}>
-                            {suma(verHistorial.filas, verHistorial.campoCant)}
-                          </td>
-                          <td colSpan={verHistorial.columnas.length + 1} style={td}></td>
-                        </tr>
+                        {!verHistorial.sinTotal && (
+                          <tr className="fila-total">
+                            <td style={{ ...tdCentro, fontWeight: 700, color: COLOR }}>TOTAL</td>
+                            <td style={{ ...tdCentro, fontWeight: 700, color: verHistorial.color }}>
+                              {suma(verHistorial.filas, verHistorial.campoCant)}
+                            </td>
+                            <td colSpan={verHistorial.columnas.length + 1} style={td}></td>
+                          </tr>
+                        )}
                       </>
                     )}
                   </tbody>

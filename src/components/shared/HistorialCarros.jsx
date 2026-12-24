@@ -1,5 +1,6 @@
 import { Modal, Table } from "react-bootstrap";
 import { compararCarros, esSinNumero } from "../../utils/ordenCC";
+import { vueltasDeCarro } from "../../utils/movimientosCarro";
 import { th as thBase, td, tdCentro } from "../compras/formato";
 import { Raya } from "../compras/estilos";
 
@@ -18,35 +19,40 @@ const fechaCorta = (iso) => {
 };
 
 /**
- * Historial de los carros porta escaleras de una cosecha: una fila por carro
- * con su entrada y su salida. Arriba, los que siguen en San Pablo.
+ * Historial de los carros porta escaleras de una cosecha: una fila por vuelta
+ * de cada carro, con su entrada y su salida. Arriba, los que siguen en San
+ * Pablo.
  *
  * Sale de los movimientos de Escaleras de la cosecha (06/10/2026): la entrada
  * es el Ingreso con ese carro (o, lo cargado antes, la fila que dejó el
- * ingreso del carro) y la salida, el Retiro de escaleras que se lo lleva. Un
- * carro entra y sale una sola vez por cosecha.
+ * ingreso del carro) y la salida, el Retiro de escaleras que se lo lleva.
+ * Desde el 24/12/2026 un carro puede entrar y salir varias veces.
  */
 export default function HistorialCarros({ show, onHide, cosecha, ingresos }) {
   const porCarro = new Map();
-  const filaDe = (i) => {
-    const clave = i.cc?._id || "sin-carro";
-    if (!porCarro.has(clave)) {
-      porCarro.set(clave, { clave, cc: i.cc?.cc || "", descripcion: i.cc?.descripcion || "", entrada: null, salida: null });
-    }
-    return porCarro.get(clave);
-  };
   // Solo los movimientos con carro: las nuevas, las bajas y los ingresos S/N
   // no tienen.
   for (const i of ingresos) {
     // Ni el "S/N" del padrón (09/12/2026): no es un carro.
     if (!i.cc || i.nuevas || i.baja || esSinNumero(i.cc.cc)) continue;
-    const fila = filaDe(i);
-    if (i.retiro) fila.salida = { fecha: i.fechaIngreso, quien: i.ingresadoPor };
-    else fila.entrada = { fecha: i.fechaIngreso, quien: i.ingresadoPor };
+    porCarro.set(i.cc._id, i.cc);
   }
-  const historial = [...porCarro.values()].sort((a, b) => compararCarros(a.cc, b.cc));
-  // Los que entraron y todavía no salieron.
-  const carrosEnSanPablo = historial.filter((f) => f.entrada && !f.salida);
+  const datosDe = (i) => i && { fecha: i.fechaIngreso, quien: i.ingresadoPor };
+  const historial = [...porCarro.values()]
+    .sort((a, b) => compararCarros(a.cc, b.cc))
+    .flatMap((c) => {
+      const vueltas = vueltasDeCarro(ingresos, c._id);
+      return vueltas.map((v, n) => ({
+        clave: `${c._id}-${n}`,
+        cc: c.cc || "",
+        descripcion: c.descripcion || "",
+        ultima: n === vueltas.length - 1,
+        entrada: datosDe(v.entrada),
+        salida: datosDe(v.salida),
+      }));
+    });
+  // Los que entraron y todavía no salieron: lo dice su última vuelta.
+  const carrosEnSanPablo = historial.filter((f) => f.ultima && f.entrada && !f.salida);
   const enSanPablo = carrosEnSanPablo.length;
 
   return (
