@@ -468,8 +468,8 @@ export default function GasoilAuditorias() {
 
   const columnas = borraAuditorias ? 6 : 5
 
-  // La primera fila de cada pedido va con la línea gris arriba.
-  const bordeFila = (a, n) => (n === 0 ? { borderTop: '2px solid #94a3b8' } : {})
+  // La primera fila de cada pedido va con la línea fuerte del contorno arriba.
+  const bordeFila = (a, n) => (n === 0 ? { borderTop: '2px solid #475569' } : {})
   // La última fila de un campo, si sigue otro (27/10/2026), lleva la línea
   // negra fina abajo (fila-fin-grupo de index.css), así las dos de San Pablo
   // se ven juntas. Las dos tablas usan las mismas, para quedar parejas.
@@ -702,14 +702,15 @@ export default function GasoilAuditorias() {
         </div>
         {/* Dos tablas en el mismo scroll: la de las auditorías y, a la
             derecha y aparte, la del resultado, que copia la altura de cada
-            fila de la otra (igualarFilas). */}
+            fila de la otra (igualarFilas). Los contenedores van sin borde, fondo
+            ni sombra: unirían las auditorías por los costados. */}
         <div style={{ flex: '0 1 auto', minHeight: 0, overflow: 'auto' }}>
           <div className="d-flex align-items-start gap-3" style={{ minWidth: esEncargado ? '560px' : verResultado ? '1000px' : '750px' }}>
             <div
-              className="shadow-sm bg-white rounded-3 flex-grow-1"
-              style={{ overflow: 'clip', border: '1px solid #cbd5e1' }}
+              className="flex-grow-1"
+              style={{ overflow: 'clip' }}
             >
-              <Table ref={tablaRef} className="mb-0 tabla-informe" style={{ width: '100%' }}>
+              <Table ref={tablaRef} className="mb-0 tabla-informe tabla-auditorias" style={{ width: '100%' }}>
                 <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                   <tr style={{ height: ALTO_ENCABEZADO }}>
                     <th style={{ ...thCentro, width: '100px' }}>Fecha pedido</th>
@@ -806,10 +807,10 @@ export default function GasoilAuditorias() {
             {/* El resultado, aparte: una fila por cada fila de la otra tabla. */}
             {verResultado && (
               <div
-                className="shadow-sm bg-white rounded-3 flex-shrink-0"
-                style={{ width: '170px', overflow: 'clip', border: '1px solid #cbd5e1' }}
+                className="flex-shrink-0"
+                style={{ width: '170px', overflow: 'clip' }}
               >
-                <Table ref={resultadoRef} className="mb-0 tabla-informe" style={{ width: '100%' }}>
+                <Table ref={resultadoRef} className="mb-0 tabla-informe tabla-auditorias" style={{ width: '100%' }}>
                   <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                     <tr>
                       <th style={thCentro}>Resultado (lts)</th>
@@ -845,10 +846,10 @@ export default function GasoilAuditorias() {
                 mismas filas. */}
             {verResultado && (
               <div
-                className="shadow-sm bg-white rounded-3 flex-shrink-0"
-                style={{ width: '260px', overflow: 'clip', border: '1px solid #cbd5e1' }}
+                className="flex-shrink-0"
+                style={{ width: '260px', overflow: 'clip' }}
               >
-                <Table ref={comentariosRef} className="mb-0 tabla-informe" style={{ width: '100%', tableLayout: 'fixed' }}>
+                <Table ref={comentariosRef} className="mb-0 tabla-informe tabla-auditorias" style={{ width: '100%', tableLayout: 'fixed' }}>
                   <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                     <tr>
                       <th style={thCentro}>Comentarios</th>

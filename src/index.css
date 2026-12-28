@@ -128,16 +128,26 @@ main {
 .tabla-informe tbody tr.fila-corte > td {
   border-top: 2px solid #000;
 }
-/* El espacio entre una auditoría de gasoil y la siguiente: del color de la
-   página y sin líneas a los costados, también con el mouse encima. */
+/* El contorno fuerte de cada auditoría de gasoil (28/12/2026). Los costados
+   salen del borde de la tabla, que por ser más ancho le gana al de las celdas;
+   el de arriba lo pone cada primera fila y el de abajo, la fila-separador. */
+.tabla-informe.tabla-auditorias {
+  border: 2px solid #475569 !important;
+}
+/* El espacio entre una auditoría de gasoil y la siguiente: deja ver la página
+   y corta también el borde de la tabla, así cada auditoría queda suelta. Va
+   "hidden" y no 0: con bordes colapsados es lo único que le gana al borde de
+   la tabla. La línea de arriba cierra la auditoría anterior. */
 .tabla-informe tbody tr.fila-separador > td,
 .tabla-informe tbody tr.fila-separador:hover:not(.fila-total) > td {
   height: 10px;
   padding: 0;
   line-height: 0;
-  background-color: #f8f9fa;
-  border-left: 0 !important;
-  border-right: 0 !important;
+  background-color: transparent;
+  box-shadow: none;
+  border-top: 2px solid #475569 !important;
+  border-left: hidden !important;
+  border-right: hidden !important;
 }
 /* Va después de la cebra: la fila que se está editando manda sobre el fondo
    alternado. */
