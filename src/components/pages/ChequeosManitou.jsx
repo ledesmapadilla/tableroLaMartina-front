@@ -179,10 +179,18 @@ function CirculoOk({ marcado, onClick, deshabilitado, titulo, tamano = 18 }) {
   );
 }
 
+// Un Date como "AAAA-MM-DD", en hora local.
+const aDia = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// La fecha de una reparación (28/12/2026). Las cargadas antes no la tienen:
+// se toma el día en que se cargaron, que sale del _id.
+const fechaReparacion = (r) => r.fecha || aDia(new Date(parseInt(String(r._id).slice(0, 8), 16) * 1000));
+
 /**
  * El modal de las reparaciones de una fila de una Manitou (11/10/2026;
- * rearmado el 04/12/2026): una tabla con el trabajo realizado y las acciones,
- * editar y borrar. Abajo, el renglón para sumar otro.
+ * rearmado el 04/12/2026): una tabla con la fecha, el trabajo realizado y las
+ * acciones, editar y borrar. Abajo, el renglón para sumar otro.
  *
  * Una sola columna desde el 19/12/2026 (antes "Trabajo a realizar" en
  * `detalle` y "Trabajo realizado" en `notas`). El texto va en `detalle`,
@@ -195,12 +203,14 @@ function CirculoOk({ marcado, onClick, deshabilitado, titulo, tamano = 18 }) {
  * devuelve si quedó guardada.
  */
 function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
-  const vacio = { detalle: "" };
+  // Sin tocar la fecha (null) va la del día, también si la página quedó abierta de ayer.
+  const vacio = { detalle: "", fecha: null };
   // Lo que se ve de una reparación: el texto y, en las viejas, lo realizado.
   const textoDe = (r) => [r.detalle || r.problema, r.notas].filter((t) => t && t.trim()).join("\n");
-  const comoRealizado = (texto) => ({ detalle: texto, notas: "", realizado: true });
+  // Con la fecha vacía va la de hoy.
+  const comoRealizado = ({ detalle, fecha }) => ({ detalle, fecha: fecha || aDia(new Date()), notas: "", realizado: true });
   const [nuevo, setNuevo] = useState(vacio);
-  // La que se corrige en su renglón: { id, detalle }.
+  // La que se corrige en su renglón: { id, detalle, fecha }.
   const [editando, setEditando] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const lista = fila?.reparaciones ?? [];
@@ -218,11 +228,11 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     editando?.detalle.trim()
       ? l.map((r) =>
           r._id === editando.id
-            ? { ...r, ...comoRealizado(editando.detalle) }
+            ? { ...r, ...comoRealizado(editando) }
             : r
         )
       : l;
-  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, comoRealizado(nuevo.detalle)] : l);
+  const conNuevo = (l) => (nuevo.detalle.trim() ? [...l, comoRealizado(nuevo)] : l);
 
   const agregar = async (e) => {
     e?.preventDefault();
@@ -287,6 +297,18 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
     />
   );
 
+  const campoFecha = (valor, onChange) => (
+    <Form.Control
+      type="date"
+      className="rounded-3"
+      size="sm"
+      style={campo}
+      value={valor}
+      aria-label="Fecha"
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+
   return (
     <Modal show={Boolean(fila)} onHide={cerrar} centered size="xl" contentClassName="border-0 shadow-lg rounded-4">
       {encabezado}
@@ -296,14 +318,15 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
           <thead>
             <tr>
               <th style={{ ...thCentro, width: "36px" }}>#</th>
-              <th style={th}>Trabajo realizado</th>
+              <th style={{ ...thCentro, width: "150px" }}>Fecha</th>
+              <th style={th}>Trabajo</th>
               {!sinEditar && <th style={{ ...thCentro, width: "80px" }}>Acciones</th>}
             </tr>
           </thead>
           <tbody>
             {lista.length === 0 ? (
               <tr>
-                <td colSpan={sinEditar ? 2 : 3} className="text-center text-muted py-3" style={td}>
+                <td colSpan={sinEditar ? 3 : 4} className="text-center text-muted py-3" style={td}>
                   Sin reparaciones.
                 </td>
               </tr>
@@ -313,9 +336,14 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
                 return (
                   <tr key={r._id}>
                     <td style={{ ...tdCentro, color: "#94a3b8" }}>{i + 1}</td>
+                    <td style={tdCentro}>
+                      {enEdicion
+                        ? campoFecha(editando.fecha, (v) => setEditando({ ...editando, fecha: v }))
+                        : fechaReparacion(r).split("-").reverse().join("/")}
+                    </td>
                     <td style={{ ...td, whiteSpace: "pre-wrap" }}>
                       {enEdicion
-                        ? campoTexto(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo realizado", guardarEdicion, true)
+                        ? campoTexto(editando.detalle, (v) => setEditando({ ...editando, detalle: v }), "Trabajo", guardarEdicion, true)
                         : textoDe(r) || <Raya />}
                     </td>
                     {!sinEditar && (
@@ -340,7 +368,7 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
                                 titulo="Editar"
                                 variante="primary"
                                 onClick={() =>
-                                  setEditando({ id: r._id, detalle: textoDe(r) })
+                                  setEditando({ id: r._id, detalle: textoDe(r), fecha: fechaReparacion(r) })
                                 }
                                 deshabilitado={guardando}
                               />
@@ -364,8 +392,11 @@ function ModalReparaciones({ fila, onHide, onGuardar, sinEditar, encabezado }) {
         </Table>
         {!sinEditar && (
           <Form onSubmit={agregar} className="d-flex gap-2 mt-3 align-items-start">
+            <div style={{ width: "150px", flexShrink: 0 }}>
+              {campoFecha(nuevo.fecha ?? aDia(new Date()), (v) => setNuevo({ ...nuevo, fecha: v }))}
+            </div>
             <div className="flex-grow-1">
-              {campoTexto(nuevo.detalle, (v) => setNuevo({ ...nuevo, detalle: v }), "Trabajo realizado", agregar, true)}
+              {campoTexto(nuevo.detalle, (v) => setNuevo({ ...nuevo, detalle: v }), "Trabajo", agregar, true)}
             </div>
             <Button
               size="sm"

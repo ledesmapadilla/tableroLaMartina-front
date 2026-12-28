@@ -92,7 +92,7 @@ function FichaManitou({ t }) {
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-2 mb-3">
           <div>
             <h5 className="fw-bold text-dark mb-0">{t.item}</h5>
-            <span className="text-muted small">Primera reparación cargada el {formatF(t.fecha)}</span>
+            <span className="text-muted small">Primera reparación: {formatF(t.fecha)}</span>
           </div>
           <span className="badge px-2.5 py-1 fw-semibold" style={{ backgroundColor: "#f8fafc", color, border: `1px solid ${color}` }}>
             Avance {t.avance}%
@@ -127,7 +127,7 @@ function FichaManitou({ t }) {
           <Table size="sm" className="mb-0 align-middle" style={{ fontSize: "0.8rem" }}>
             <thead className="table-light">
               <tr>
-                <th style={{ width: "90px" }} className="text-center">Cargada</th>
+                <th style={{ width: "90px" }} className="text-center">Fecha</th>
                 <th>Trabajo</th>
                 <th style={{ width: "90px" }} className="text-center">Realizado</th>
               </tr>
