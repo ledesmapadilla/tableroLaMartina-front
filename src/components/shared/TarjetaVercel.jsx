@@ -134,7 +134,7 @@ function Titulo({ icono, children }) {
 function Encabezado({ hace7, viejo }) {
   return (
     <div className="opacity-75 mb-1" style={{ ...COLUMNAS, fontSize: "0.64rem", fontWeight: 600 }}>
-      <span>Hoy</span>
+      <span className="text-end">Hoy</span>
       <span className="text-end" title="7 días antes">{hace7 ? fmtDia(hace7) : "7 días antes"}</span>
       <span className="text-end" title="El dato más viejo">{viejo ? fmtDia(viejo) : "Más viejo"}</span>
     </div>

@@ -1786,6 +1786,20 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
             const cantidadDeDias = new Set(dias.map((d) => d.fecha)).size;
             const conImporte = dias.filter((d) => d.importe !== null);
             const totalNeto = redondear(conImporte.reduce((acc, d) => acc + d.importe, 0));
+            // Las horas del turno de cada día, sumando todos sus partes
+            // (28/12/2026). No es la cantidad: esa va en la unidad de la tarea.
+            const horasPorDia = new Map();
+            for (const p of partesFiltrados) {
+              if ((p.persona?._id || "sin-persona") !== resumenPersona.idPersona) continue;
+              const fecha = soloFecha(p.fecha);
+              horasPorDia.set(fecha, (horasPorDia.get(fecha) || 0) + (Number(p.totalHoras) || 0));
+            }
+            // Abajo va el promedio por día, no la suma. Los días sin horas
+            // cargadas (la raya) no cuentan: lo bajarían sin ser jornadas.
+            const conHoras = [...horasPorDia.values()].filter((h) => h > 0);
+            const promedioHoras = conHoras.length
+              ? redondear(conHoras.reduce((acc, h) => acc + h, 0) / conHoras.length)
+              : null;
             const corregida = filas.some((f) => f.idPersona === resumenPersona.idPersona && f.corregida);
             return (
               <>
@@ -1804,6 +1818,9 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
                         <th style={{ ...th, textAlign: "center" }}>Fecha</th>
                         <th style={th}>Tarea</th>
                         <th style={th}>Cliente</th>
+                        <th style={{ ...th, textAlign: "center" }} title="Horas del turno, sumando todos los partes del día">
+                          Horas día
+                        </th>
                         <th style={{ ...th, textAlign: "center" }}>Cantidad</th>
                         <th style={{ ...th, textAlign: "center" }}>$ unitario</th>
                         <th style={{ ...th, textAlign: "center" }}>Neto del día</th>
@@ -1836,6 +1853,10 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
                               {d.cliente || "Sin cliente"}
                             </td>
                             <td style={{ ...td, ...separador, textAlign: "center", fontWeight: 600 }}>
+                              {primeraDelDia &&
+                                (horasPorDia.get(d.fecha) ? numero(redondear(horasPorDia.get(d.fecha))) : raya)}
+                            </td>
+                            <td style={{ ...td, ...separador, textAlign: "center", fontWeight: 600 }}>
                               {numero(d.cantidad)}
                               {d.unidad && (
                                 <span className="fw-normal" style={{ color: "#94a3b8" }}>
@@ -1861,7 +1882,17 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
                       {dias.length > 0 && (
                         <tr className="fila-total">
                           <td style={{ ...td, textAlign: "center", fontWeight: 700, color: "#1b4332" }}>TOTAL</td>
-                          <td colSpan={4} style={td}></td>
+                          <td colSpan={2} style={td}></td>
+                          <td style={{ ...td, textAlign: "center", fontWeight: 700, whiteSpace: "nowrap" }}>
+                            {promedioHoras === null ? (
+                              raya
+                            ) : (
+                              <>
+                                {numero(promedioHoras)} <span className="fw-normal">(promedio)</span>
+                              </>
+                            )}
+                          </td>
+                          <td colSpan={2} style={td}></td>
                           <td style={{ ...td, textAlign: "center", fontWeight: 700 }}>{pesos(totalNeto)}</td>
                         </tr>
                       )}
