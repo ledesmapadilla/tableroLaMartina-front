@@ -1800,6 +1800,13 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
             const promedioHoras = conHoras.length
               ? redondear(conHoras.reduce((acc, h) => acc + h, 0) / conHoras.length)
               : null;
+            // El total de la cantidad va separado por unidad (29/12/2026):
+            // sumar horas con plantas o bins no significaría nada.
+            const cantidadPorUnidad = new Map();
+            for (const d of dias) {
+              const unidad = d.unidad || "";
+              cantidadPorUnidad.set(unidad, (cantidadPorUnidad.get(unidad) || 0) + (Number(d.cantidad) || 0));
+            }
             const corregida = filas.some((f) => f.idPersona === resumenPersona.idPersona && f.corregida);
             return (
               <>
@@ -1892,7 +1899,15 @@ function ProduccionInformeTareasPersonal({ establecimiento = "caspinchango" }) {
                               </>
                             )}
                           </td>
-                          <td colSpan={2} style={td}></td>
+                          <td style={{ ...td, textAlign: "center", fontWeight: 700, whiteSpace: "nowrap" }}>
+                            {[...cantidadPorUnidad].map(([unidad, total]) => (
+                              <div key={unidad}>
+                                {numero(redondear(total))}
+                                {unidad && <span className="fw-normal"> {unidad}</span>}
+                              </div>
+                            ))}
+                          </td>
+                          <td style={td}></td>
                           <td style={{ ...td, textAlign: "center", fontWeight: 700 }}>{pesos(totalNeto)}</td>
                         </tr>
                       )}
