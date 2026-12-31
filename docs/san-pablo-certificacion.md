@@ -142,6 +142,11 @@ puede: es un solo cierre. Para correr el cierre de día primero se desmarca uno 
 después se marca el otro. Un parte que ya estaba terminado se puede seguir
 corrigiendo. Al cambiar un cierre se rehace también el grupo que sigue.
 
+**Lo pagado en una certificación cerrada no se toca** (31/12/2026). Si un lote
+tiene cantidades en un mes cerrado, al recalcularlo quedan como están y se
+reparte solo lo que falta, entre las jornadas que todavía no cobraron. Así nada
+se paga en dos meses. Si se reabre el mes, vuelve a repartirse todo.
+
 **Dónde queda el número.** En la `cantidad` de cada parte, escrita: no se
 calcula al vuelo. Contable - Pagos no se toca, el número queda congelado y se
 puede auditar. `ParteDiario.repartido` dice cuáles las escribió el sistema, así
