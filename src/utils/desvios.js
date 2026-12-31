@@ -1,3 +1,5 @@
+import { sonAlambrados } from "./alambrados";
+
 /**
  * Desvíos contra los valores admisibles (Variables › Valores admisibles,
  * 24/09/2026). Los usan el informe del mes y la planilla de carga, para que
@@ -43,9 +45,11 @@ const sinAcentos = (t) =>
  * (24/12/2026) de San Pablo se pagan
  * por lote terminado: la cantidad no se carga día a día, la escribe el
  * reparto cuando se termina el lote (`repartido`), en proporción a las horas de cada jornada.
+ * Los alambrados (31/12/2026) no: llevan su cantidad desde que se cargan.
  */
 export const esTareaPorLote = (p) =>
   p?.establecimiento === "san-pablo" &&
+  !sonAlambrados({ establecimiento: p.establecimiento, tarea: p.tarea?.tarea, lote: p.lote }) &&
   ["herbicida", "desmalezado", "fertilizacion", "pulverizado con arco"].some((t) => sinAcentos(p.tarea?.tarea).includes(t));
 
 /**

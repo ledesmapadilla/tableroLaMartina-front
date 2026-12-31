@@ -23,6 +23,14 @@ import {
   DESVIO_AMARILLO,
   DESVIO_ROJO,
 } from "../../utils/desvios";
+import {
+  LOTE_ALAMBRADOS,
+  OBSERVACION_ALAMBRADOS,
+  esLoteAlambrados,
+  sonAlambrados,
+  textoTancadas,
+  observacionEscrita,
+} from "../../utils/alambrados";
 
 const MESES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -52,6 +60,9 @@ const FORM_VACIO = {
   observacion: "",
   tarea: "",
   cantidad: "",
+  // Las tancadas del perímetro de los alambrados (31/12/2026): se cargan en
+  // Cantidad y las plantas las calcula el backend.
+  tancadas: "",
   combustible: "",
   turbo: "",
   combTurbo: "",
@@ -661,6 +672,9 @@ function ProduccionCertificadoMes({
   // Los lotes que ya se dieron por terminados, con la tarea y la fecha del
   // cierre: `[{ lote, tarea, fecha }]`.
   const [cierresDeLotes, setCierresDeLotes] = useState([]);
+  // El cursor está en Cantidad: con los alambrados muestra el cartel de las
+  // tancadas (31/12/2026).
+  const [enCantidad, setEnCantidad] = useState(false);
 
   const [busqueda, setBusqueda] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("");
@@ -1114,7 +1128,7 @@ function ProduccionCertificadoMes({
 
     const motivo = String(res.value || "").trim();
     const nota = `Posterior al cierre: ${motivo}`;
-    const obs = (form.observacion || "").trim();
+    const obs = (form.observacion || "").trim() || (alambradosEnForm ? OBSERVACION_ALAMBRADOS : "");
     return {
       periodo: clavePeriodo,
       motivoFueraDeCierre: motivo,
@@ -1220,6 +1234,15 @@ function ProduccionCertificadoMes({
   // sumaron). Si con él quedan juntos lotes en plantas y en hectáreas, no se
   // toma y se avisa al momento (04/11/2026). Al guardar se vuelve a controlar.
   const elegirLote = (indice, valor) => {
+    // Los alambrados se cargan en tancadas: no van con otros lotes.
+    if (conPadronDeLotes && esLoteAlambrados(valor) && (indice >= 0 || (estadoEnForm && form.otrosLotes.length > 0))) {
+      avisar({
+        icon: "warning",
+        title: `${LOTE_ALAMBRADOS} va solo`,
+        text: "Cargue los otros lotes en otro parte.",
+      });
+      return;
+    }
     const conCambio =
       indice < 0
         ? { ...form, lote: valor }
@@ -1334,6 +1357,9 @@ function ProduccionCertificadoMes({
       if (!form.provisorio && pideCantidad && (form.cantidad === "" || form.cantidad === null)) {
         falta.push("la cantidad");
       }
+      if (!form.provisorio && alambradosEnForm && !(Number(form.tancadas) > 0)) {
+        falta.push("la cantidad de tancadas");
+      }
       if (
         !form.provisorio &&
         pideLote(tareas.find((t) => t._id === form.tarea)?.tarea) &&
@@ -1415,13 +1441,14 @@ function ProduccionCertificadoMes({
     }
 
     // Un lote terminado no se vuelve a trabajar en los días siguientes. Se
-    // controla al cargarlo y al cambiarle la fecha a uno que ya estaba; el
-    // aviso deja guardar igual, porque puede ser un remate del lote.
-    const fechaAnterior = editando
-      ? soloFecha(partes.find((p) => p._id === editando)?.fecha)
-      : null;
-    if (!form.provisorio && (!editando || fechaAnterior !== soloFecha(form.fecha))) {
+    // controla al cargarlo, al completar un provisorio y al cambiarle la fecha
+    // a uno que ya estaba; el aviso deja guardar igual, porque puede ser un
+    // remate del lote. El que se está dando por terminado no va acá: si hay
+    // otro cierre cerca, el backend lo frena (31/12/2026).
+    const antes = editando ? partes.find((p) => p._id === editando) : null;
+    if (!form.provisorio && (!antes || antes.provisorio || soloFecha(antes.fecha) !== soloFecha(form.fecha))) {
       const cierre = lotesElegidos
+        .filter((l) => !(estadoEnForm && l.terminado))
         .map((l) => cierreDelLote({ ...form, lote: l.lote }, cierresDeLotes))
         .find(Boolean);
       if (cierre) {
@@ -1438,8 +1465,10 @@ function ProduccionCertificadoMes({
                 <b>${formatFecha(soloFecha(form.fecha))}</b>,
                 ${cierre.dias === 1 ? "el día siguiente" : `${cierre.dias} días después`}.</div>
               <hr style="margin:.55rem 0">
-              <div style="color:#64748b">Si es lo que quedó por terminar está bien y se puede
-                guardar. Si no, revise el lote, la tarea o la fecha.</div>
+              <div style="color:#64748b">Si es lo que quedó por terminar se puede guardar, pero
+                para que se pague hay que desmarcar Terminado el
+                ${formatFecha(cierre.fecha)} y marcarlo en este día. Si no, revise el lote, la
+                tarea o la fecha.</div>
             </div>`,
           showCancelButton: true,
           confirmButtonText: "Guardar igual",
@@ -1515,6 +1544,9 @@ function ProduccionCertificadoMes({
         : {}),
       // Con varios lotes la cantidad la arma el reparto de cada uno.
       ...(lotesElegidos.length > 1 ? { cantidad: "" } : {}),
+      // En los alambrados van las tancadas: el backend calcula las plantas y
+      // las agrega al final de la observación. En los demás no quedan.
+      ...(alambradosEnForm ? { cantidad: "" } : { tancadas: "" }),
     };
 
     setGuardando(true);
@@ -1548,7 +1580,7 @@ function ProduccionCertificadoMes({
         // Un parte que se guarda terminado (o que deja de estarlo) cambia el
         // listado de cierres. No se espera: no tiene que frenar la carga.
         const cambioElEstado =
-          guardado?.terminado || form.terminado || form.otrosLotes.some((l) => l.terminado);
+          original?.terminado || guardado?.terminado || form.terminado || form.otrosLotes.some((l) => l.terminado);
         if (cambioElEstado) cargarCierres();
         limpiarForm();
 
@@ -1593,6 +1625,16 @@ function ProduccionCertificadoMes({
         // El cuerpo del error ya lo leyó guardarConReglaHorometro.
         if (cuerpo?.motivo === "PROVISORIO_PENDIENTE") {
           avisarProvisorioPendiente(cuerpo.error);
+        } else if (cuerpo?.motivo === "LOTE_YA_TERMINADO") {
+          // Bloqueo, sin "Guardar igual": otro cierre a 3 días o menos.
+          avisar({
+            icon: "error",
+            title: "El lote ya está terminado",
+            width: "400px",
+            text: cuerpo.error,
+            confirmButtonText: "Corregir",
+            confirmButtonColor: "#15803d",
+          });
         } else {
           avisar({ icon: "error", title: "Error", text: cuerpo?.error || "No se pudo guardar" });
         }
@@ -1614,6 +1656,7 @@ function ProduccionCertificadoMes({
 
   const editarParte = (p) => {
     if (cerrado) return;
+    const alambrados = parteDeAlambrados(p);
     setEditando(p._id);
     setCcTexto(p.cc?.cc || "");
     // El parte que se edita trae su propio horómetro: nada de esto lo puso el
@@ -1639,9 +1682,12 @@ function ProduccionCertificadoMes({
       otrosLotes: lotesDelParte(p)
         .slice(1)
         .map((l) => ({ lote: l.lote, terminado: Boolean(l.terminado) })),
-      observacion: p.observacion || "",
+      // En los alambrados se edita solo lo escrito, y la cantidad (las plantas)
+      // no tiene que quedar si se cambia de lote o de tarea.
+      observacion: alambrados ? observacionEscrita(p.observacion) : p.observacion || "",
       tarea: p.tarea?._id || "",
-      cantidad: p.cantidad ?? "",
+      cantidad: alambrados ? "" : p.cantidad ?? "",
+      tancadas: p.tancadas ?? "",
       combustible: p.combustible ?? "",
       turbo: p.turbo || "",
       combTurbo: p.combTurbo ?? "",
@@ -1834,7 +1880,12 @@ function ProduccionCertificadoMes({
   // El lote se elige del padrón; igual se puede escribir uno que todavía no
   // esté dado de alta, para no trabar la carga.
   const opcionesLote = useMemo(
-    () => [{ valor: SIN_LOTE, texto: SIN_LOTE }, ...lotes.map((l) => ({ valor: l.nombre, texto: l.nombre }))],
+    () => [
+      { valor: SIN_LOTE, texto: SIN_LOTE },
+      // No es del padrón: es el perímetro de San Pablo (31/12/2026).
+      { valor: LOTE_ALAMBRADOS, texto: LOTE_ALAMBRADOS },
+      ...lotes.filter((l) => !esLoteAlambrados(l.nombre)).map((l) => ({ valor: l.nombre, texto: l.nombre })),
+    ],
     [lotes]
   );
 
@@ -1974,10 +2025,13 @@ function ProduccionCertificadoMes({
       (t || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
     return tareasConEstado.some((s) => limpio(nombreTarea).includes(limpio(s)));
   };
+  // Los alambrados no se dan por terminados: no llevan círculo (31/12/2026).
+  const parteDeAlambrados = (p) => sonAlambrados({ establecimiento, tarea: p.tarea?.tarea, lote: p.lote });
+  const parteLlevaEstado = (p) => llevaEstado(p.tarea?.tarea) && !parteDeAlambrados(p);
   // El estado en el Excel. Con varios lotes, el de cada uno ("11: Terminado,
   // 12: En proceso").
   const estadoParaExcel = (p) => {
-    if (!llevaEstado(p.tarea?.tarea)) return "-";
+    if (!parteLlevaEstado(p)) return "-";
     const tarea = p.tarea?._id || p.tarea;
     const texto = (l) =>
       l.terminado ? "Terminado" : loteCompleto(l.lote, tarea, p.fecha, cierresDeLotes) ? "Lote completo" : "En proceso";
@@ -1998,7 +2052,14 @@ function ProduccionCertificadoMes({
       delParte.every((l) => l.terminado || loteCompleto(l.lote, tarea, p.fecha, cierresDeLotes))
     );
   };
-  const estadoEnForm = llevaEstado(tareas.find((t) => t._id === form.tarea)?.tarea);
+  // Herbicida con el lote Alambrados: en Cantidad van las tancadas, que se
+  // agregan al final de las observaciones (31/12/2026).
+  const alambradosEnForm = sonAlambrados({
+    establecimiento,
+    tarea: tareas.find((t) => t._id === form.tarea)?.tarea,
+    lote: form.lote,
+  });
+  const estadoEnForm = llevaEstado(tareas.find((t) => t._id === form.tarea)?.tarea) && !alambradosEnForm;
   // Colch. Hs. (08/11/2026) es solo de Berdina: en San Pablo no hay círculo
   // ni box. El círculo, solo con Horas La Martina.
   const conColchonHs = establecimiento !== "san-pablo";
@@ -2904,7 +2965,7 @@ function ProduccionCertificadoMes({
                     </button>
                   </div>
                 ))}
-              {estadoEnForm && (
+              {estadoEnForm && !(conPadronDeLotes && esLoteAlambrados(form.lote)) && (
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-success mb-1"
@@ -2925,12 +2986,21 @@ function ProduccionCertificadoMes({
               <div style={{ width: "150px" }}>
                 <label className="text-muted d-block" style={{ fontSize: "0.7rem" }}>
                   Observaciones {conColchon && <span className="text-danger">*</span>}
+                  {/* Lo que se le agrega al final al guardar. */}
+                  {alambradosEnForm && <span style={{ color: "#92400e" }}>{textoTancadas(form.tancadas)}</span>}
                 </label>
                 <Form.Control
                   list="obs-usadas"
                   value={form.observacion}
                   onChange={(e) => cambiar("observacion", e.target.value)}
-                  title={conColchon ? "Con Colch. Hs. las observaciones son obligatorias" : undefined}
+                  placeholder={alambradosEnForm ? OBSERVACION_ALAMBRADOS : undefined}
+                  title={
+                    alambradosEnForm
+                      ? "Al guardar se agregan las tancadas al final"
+                      : conColchon
+                        ? "Con Colch. Hs. las observaciones son obligatorias"
+                        : undefined
+                  }
                   style={{
                     ...estiloCelda,
                     // En rojo mientras falten con Colch. Hs. (08/11/2026).
@@ -2966,20 +3036,42 @@ function ProduccionCertificadoMes({
                 />
               </div>
 
-              <div style={{ width: "80px" }}>
+              <div style={{ width: "80px", position: "relative" }}>
                 <label className="text-muted d-block" style={{ fontSize: "0.7rem" }}>
-                  Cantidad {pideCantidad && <span className="text-danger">*</span>}
+                  Cantidad {(pideCantidad || alambradosEnForm) && <span className="text-danger">*</span>}
                 </label>
                 {/* Con varios lotes la cantidad la arma el reparto de cada uno. */}
                 <Form.Control
                   type="number"
-                  value={variosLotesEnForm ? "" : form.cantidad}
-                  onChange={(e) => cambiar("cantidad", e.target.value)}
+                  value={variosLotesEnForm ? "" : alambradosEnForm ? form.tancadas : form.cantidad}
+                  onChange={(e) => cambiar(alambradosEnForm ? "tancadas" : "cantidad", e.target.value)}
+                  onFocus={() => setEnCantidad(true)}
+                  onBlur={() => setEnCantidad(false)}
                   disabled={variosLotesEnForm}
                   placeholder={variosLotesEnForm ? "Reparto" : undefined}
                   title={variosLotesEnForm ? "Con varios lotes la cantidad sale del reparto de cada lote" : undefined}
                   style={estiloCelda}
                 />
+                {/* Flota debajo del campo, sin correr la planilla. */}
+                {alambradosEnForm && enCantidad && (
+                  <div
+                    className="rounded-2 px-2 py-1 fw-semibold shadow-sm"
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      marginTop: "3px",
+                      zIndex: 20,
+                      whiteSpace: "nowrap",
+                      fontSize: "0.7rem",
+                      backgroundColor: "#fef3c7",
+                      color: "#92400e",
+                      border: "1px solid #fcd34d",
+                    }}
+                  >
+                    Cargar cant. de tancadas
+                  </div>
+                )}
               </div>
 
               <div style={{ width: "140px" }}>
@@ -3472,7 +3564,7 @@ function ProduccionCertificadoMes({
                         ? lotesDelParte(p).map((l, i) => (
                             <span key={i}>
                               {i > 0 && ", "}
-                              {llevaEstado(p.tarea?.tarea) && l.terminado ? (
+                              {parteLlevaEstado(p) && l.terminado ? (
                                 <span
                                   className="px-2 rounded-pill fw-semibold"
                                   style={{ backgroundColor: "#15803d", color: "#fff" }}
@@ -3492,7 +3584,7 @@ function ProduccionCertificadoMes({
                         jornada (07/10/2026). */}
                     {conEstado && (
                       <td style={{ padding: "3px 5px" }}>
-                        {llevaEstado(p.tarea?.tarea) ? (
+                        {parteLlevaEstado(p) ? (
                           <CirculoEstado
                             terminado={lotesDelParte(p).length > 0 && lotesDelParte(p).every((l) => l.terminado)}
                             completo={estaCompleto(p)}

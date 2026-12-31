@@ -133,6 +133,15 @@ cierres salen de `GET /api/partes/cierres-de-lotes?establecimiento=san-pablo`
 (`[{ lote, tarea, fecha }]`), que la planilla pide una vez al abrir el mes y
 vuelve a pedir cuando cambia alguno: así no hay que preguntar en cada parte.
 
+**Un lote no se puede dar por terminado dos veces a 3 días o menos**
+(31/12/2026, `DIAS_ENTRE_CIERRES`), antes o después, con la misma tarea: cada
+cierre reparte el lote entero y se pagaría de nuevo. Es un bloqueo, sin
+*Guardar igual*, y lo controla el backend al cargar, al editar y al completar un
+provisorio (`loteYaTerminado`, 409 `LOTE_YA_TERMINADO`). El mismo día sí se
+puede: es un solo cierre. Para correr el cierre de día primero se desmarca uno y
+después se marca el otro. Un parte que ya estaba terminado se puede seguir
+corrigiendo. Al cambiar un cierre se rehace también el grupo que sigue.
+
 **Dónde queda el número.** En la `cantidad` de cada parte, escrita: no se
 calcula al vuelo. Contable - Pagos no se toca, el número queda congelado y se
 puede auditar. `ParteDiario.repartido` dice cuáles las escribió el sistema, así
@@ -210,6 +219,11 @@ idas y vueltas a la base de cada operación. Contra el cluster cada una son
 que sirve. Hoy un alta son 4 tandas: las lecturas previas (juntas), el insert,
 las dos cosas de después (juntas) y el populate de la respuesta.
 
+**El corte del reparto es el de la planilla (31/12/2026).** Una fecha es del
+primer mes que cierra ese día o después; un mes sin guardar cierra el 25 y
+arranca donde cerró el anterior (`buscarPeriodo`). Al mover un cierre se rehacen
+también las jornadas sin cantidad que esperan su pago (`rehacerRepartos`).
+
 ## Varios lotes en el mismo día
 
 Hecho el 07/10/2026. En herbicida, desmalezado y fertilización la gente dice
@@ -247,6 +261,26 @@ el rendimiento, un parte de varios lotes cuenta recién cuando todos tienen lo
 suyo (`cuentaParaProduccion`).
 
 Prueba: `node --env-file .env scripts/_pruebaVariosLotes.mjs` (back).
+
+## Alambrados (31/12/2026)
+
+En el desplegable de Lote aparece **Alambrados**, que no es del padrón: es el
+perímetro de los alambrados. Con una tarea de herbicida:
+
+- En Cantidad se cargan las **tancadas** (al pararse en el campo un cartel lo
+  recuerda) y son obligatorias, salvo en un provisorio. La cantidad del parte
+  son plantas: tancadas × 2.500.
+- Observaciones se escribe libre y al guardar se le agregan las tancadas al
+  final: "Lado norte (3 tancadas)". Si queda vacía va "Perímetro alambrados (3
+  tancadas)". Al editar vuelve solo lo escrito.
+- No se paga por lote terminado: no lleva círculo ni entra en el reparto, no va
+  con otros lotes en el mismo parte y cuenta para el rendimiento desde que se
+  carga.
+
+Las tancadas se guardan en `ParteDiario.tancadas`; las plantas y el
+final de la observación los arma el backend (`completarAlambrados` en
+`partes.controller.js`). Las constantes están en `catalogos/alambrados.js`
+(back) y `utils/alambrados.js` (front).
 
 ## Pendiente
 
